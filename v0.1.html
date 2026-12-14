@@ -19,6 +19,35 @@
       line-height: 1;
       vertical-align: middle;
     }
+    /* 統一圖標尺寸與共用彈窗／按鈕樣式 */
+    .icon-xs   { font-size: 12px !important; }
+    .icon-sm   { font-size: 14px !important; }
+    .icon-md   { font-size: 15px !important; }
+    .icon-base { font-size: 16px !important; }
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(4px);
+    }
+    .modal-card {
+      background-color: #ffffff;
+      border-radius: 1rem;
+      box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25);
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+    }
+    .btn-danger {
+      width: 100%;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.75rem;
+      background-color: #e11d48;
+      color: #ffffff;
+      font-weight: 600;
+      transition: background-color 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-danger:hover {
+      background-color: #be123c;
+    }
     /* 純淨畫布背景（無格點） */
     .canvas-plain-bg {
       background-color: #f8fafc;
@@ -48,9 +77,29 @@
       pointer-events: auto;
       transform: translateY(0);
     }
-    /* 圓周拉線點懸停放大 */
+    /* 畫布節點圖標移除分類與外部定義顏色，統一中性色調 */
+    .node-icon-neutral,
+    .node-icon-neutral * {
+      color: #334155 !important;
+      fill: currentColor;
+    }
+    /* 畫布圓形節點內部文字兩行省略 */
+    .node-label-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    /* 圓周拉線點預設隱藏，僅於圓周懸停或點選／拖曳後 3 秒內顯示 */
     .port-dot {
-      transition: transform 0.15s ease, background-color 0.15s ease;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.2s ease;
+    }
+    .canvas-node.port-visible .port-dot,
+    .port-dot:hover {
+      opacity: 1;
+      pointer-events: auto;
     }
     .port-dot:hover {
       transform: translate(-50%, -50%) scale(1.22);
@@ -90,30 +139,30 @@
       <div class="relative shrink-0" id="mainBrandDropdownWrapper">
         <button type="button" onclick="UIController.toggleDropdown('mainBrandMenu', event)" title="開啟系統選單（方案、匯出討論）"
           class="flex items-center gap-2 px-2 py-1.5 -ml-1 rounded-xl hover:bg-slate-100/90 transition-colors cursor-pointer text-left">
-          <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
-            <span class="material-icons" style="font-size: 18px;">graphic_eq</span>
+          <div class="w-8 h-8 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm shrink-0">
+            <span class="material-icons">graphic_eq</span>
           </div>
           <div class="flex items-center gap-0.5 min-w-0">
             <h1 class="text-xs sm:text-sm font-bold text-slate-900 leading-tight whitespace-nowrap">AV 音場與舞台系統規劃</h1>
-            <span class="material-icons text-slate-400" style="font-size: 16px;">expand_more</span>
+            <span class="material-icons icon-base text-slate-400">expand_more</span>
           </div>
         </button>
 
         <!-- 整併下拉式選單 -->
         <div id="mainBrandMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 z-40 text-xs">
-          <!-- 區塊 1：方案操作（簡併） -->
+          <!-- 區塊 1：方案操作 -->
           <div class="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">方案</div>
           <button type="button" onclick="CloudService.openCloudModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-indigo-700 font-medium cursor-pointer">
-            <span class="material-icons text-indigo-500" style="font-size: 15px;">folder_open</span>載入方案
+            <span class="material-icons icon-md text-indigo-500">folder_open</span>載入方案
           </button>
           <button type="button" onclick="PlanManager.openSaveModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
-            <span class="material-icons text-slate-500" style="font-size: 15px;">save</span>儲存方案
+            <span class="material-icons icon-md text-slate-500">save</span>儲存方案
           </button>
           <button type="button" onclick="PlanManager.duplicateCurrentPlan()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-700 cursor-pointer">
-            <span class="material-icons text-slate-400" style="font-size: 15px;">content_copy</span>複製對照提案
+            <span class="material-icons icon-md text-slate-400">content_copy</span>複製對照提案
           </button>
           <button type="button" onclick="PlanManager.clearCurrentCanvas()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-amber-700 cursor-pointer">
-            <span class="material-icons text-amber-500" style="font-size: 15px;">layers_clear</span>清空畫布 (歸還全部)
+            <span class="material-icons icon-md text-amber-500">layers_clear</span>清空畫布 (歸還全部)
           </button>
 
           <div class="my-1.5 border-t border-slate-100"></div>
@@ -121,33 +170,33 @@
           <!-- 區塊 2：匯出討論 -->
           <div class="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">匯出討論</div>
           <button type="button" onclick="UIController.openShareModal()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-slate-800 font-medium cursor-pointer">
-            <span class="material-icons text-slate-700" style="font-size: 15px;">ios_share</span>匯出清單 / 團隊討論與分享
+            <span class="material-icons icon-md text-slate-700">ios_share</span>匯出清單 / 團隊討論與分享
           </button>
           <button type="button" onclick="PlanManager.exportPngImage()" class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center gap-2 text-emerald-700 font-medium cursor-pointer">
-            <span class="material-icons text-emerald-600" style="font-size: 15px;">image</span>匯出圖檔 (.png)
+            <span class="material-icons icon-md text-emerald-600">image</span>匯出圖檔 (.png)
           </button>
         </div>
       </div>
 
       <div class="h-5 w-px bg-slate-200 mx-0.5 hidden sm:block shrink-0"></div>
 
-      <!-- 多方案分頁（4 個以內以水平分頁標籤顯示，吃滿標題列可用水平空間） -->
+      <!-- 多方案分頁（4 個以內以水平分頁標籤顯示） -->
       <div id="planTabsContainer" class="flex items-center gap-1 overflow-x-auto min-w-0 py-1"></div>
 
       <!-- 方案超過 4 個時自動切換為下拉式選單 -->
       <div id="planDropdownWrapper" class="hidden relative shrink-0">
         <button type="button" id="planSwitcherBtn" onclick="UIController.toggleDropdown('planSwitcherMenu', event)"
-          class="max-w-[220px] sm:max-w-[320px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-2xs transition-colors cursor-pointer">
+          class="max-w-[220px] sm:max-w-[320px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer">
           <span id="planSwitcherLabel" class="truncate">方案</span>
           <span id="planSwitcherCount" class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/15 text-slate-200 font-mono">5/8</span>
-          <span class="material-icons shrink-0 text-slate-300" style="font-size: 15px;">expand_more</span>
+          <span class="material-icons icon-md shrink-0 text-slate-300">expand_more</span>
         </button>
         <div id="planSwitcherMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white rounded-xl shadow-xl border border-slate-200/90 py-1.5 z-40 text-xs"></div>
       </div>
 
       <button type="button" id="addPlanBtn" onclick="PlanManager.createNewPlan()" title="建立新配置方案（空白畫布，最多 8 個）"
         class="shrink-0 w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors cursor-pointer">
-        <span class="material-icons" style="font-size: 16px;">add</span>
+        <span class="material-icons icon-base">add</span>
       </button>
     </div>
 
@@ -164,16 +213,16 @@
   <!-- 主工作區：中央無限畫布 + 右側分頁邊欄（器材庫 / 繪製工具 / 圖層 + 屬性檢視） -->
   <div class="flex-1 flex min-h-0 relative">
 
-    <!-- 中央配置畫布視窗（支援縮放、滑鼠中鍵／雙指平移、自由拖移物件） -->
+    <!-- 中央配置畫布視窗（支援巧控滑鼠／觸控板滑動平移、觸控螢幕雙指平移與捏合縮放） -->
     <main id="canvasViewport" class="flex-1 relative overflow-hidden canvas-plain-bg touch-none">
 
-      <!-- 右側邊欄召喚鈕：與右側分頁標籤同高（展開時貼齊右側欄左邊緣顯示「隱藏」，隱藏時貼齊畫面最右顯示「工具」） -->
+      <!-- 右側邊欄召喚鈕 -->
       <button type="button" id="sidebarToggleBtn"
         onclick="UIController.toggleSidebar()"
         onpointerdown="event.stopPropagation()"
         title="隱藏右側工具欄"
         class="absolute top-2 right-0 z-30 h-9 pl-2.5 pr-2 rounded-l-xl bg-white/95 hover:bg-slate-50 border border-r-0 border-slate-200/90 shadow-sm flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer select-none">
-        <span id="sidebarToggleIcon" class="material-icons text-slate-500" style="font-size: 16px;">chevron_right</span>
+        <span id="sidebarToggleIcon" class="material-icons icon-base text-slate-500">chevron_right</span>
         <span id="sidebarToggleLabel">隱藏</span>
       </button>
 
@@ -182,7 +231,7 @@
         <span id="activeToolBannerText">點擊畫布放置</span>
         <button type="button" onclick="CanvasController.setTool('select')" title="切回移動模式"
           class="w-5 h-5 rounded-lg hover:bg-white/20 flex items-center justify-center cursor-pointer">
-          <span class="material-icons" style="font-size: 13px;">close</span>
+          <span class="material-icons icon-xs">close</span>
         </button>
       </div>
 
@@ -193,20 +242,8 @@
 
         <!-- 中層：SVG 訊號連線層 (Cables) -->
         <svg id="cablesSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
-          <defs>
-            <marker id="arrow-audio" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563eb" />
-            </marker>
-            <marker id="arrow-video" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669" />
-            </marker>
-            <marker id="arrow-wireless" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#9333ea" />
-            </marker>
-            <marker id="arrow-power" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#d97706" />
-            </marker>
-          </defs>
+          <!-- 箭頭標記由 CanvasController.initCableVisuals() 依 Config.CABLE_TYPES 動態生成 -->
+          <defs id="cablesDefs"></defs>
           <g id="cablesGroup"></g>
           <!-- 拖曳拉線時的預覽線 -->
           <path id="tempCablePath" d="" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="6,4" class="hidden" />
@@ -222,24 +259,21 @@
         <div id="radialMenuLayer" class="absolute inset-0 pointer-events-none z-30"></div>
       </div>
 
-      <!-- 左下角操作提示與圖例 -->
-      <div class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-slate-200/80 text-[11px] text-slate-500 shadow-2xs">
-        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-blue-600 inline-block"></span>音訊</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-emerald-600 inline-block"></span>影像</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 border-b-2 border-dashed border-purple-600 inline-block"></span>無線</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-amber-600 inline-block"></span>電源/控制</span>
+      <!-- 左下角操作提示與圖例（圖例由 Config.CABLE_TYPES 動態生成） -->
+      <div class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
+        <span id="canvasLegendTypes" class="flex items-center gap-3"></span>
         <span class="text-slate-300">|</span>
-        <span>中鍵或雙指平移；連按器材兩下看屬性；點圓周 + 拉線</span>
+        <span>巧控滑鼠/觸控板滑動或雙指觸控平移；Ctrl/雙指捏合縮放；連按器材看屬性；點圓周 + 拉線</span>
       </div>
 
       <!-- 右下角縮放與視角重設控制列 -->
-      <div class="absolute bottom-3 right-3 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-xs p-1 rounded-xl border border-slate-200/90 shadow-sm">
+      <div class="absolute bottom-3 right-3 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-sm p-1 rounded-xl border border-slate-200/90 shadow-sm">
         <button type="button" onclick="CanvasController.zoomBy(-0.1)" title="縮小畫布" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">
-          <span class="material-icons" style="font-size: 16px;">remove</span>
+          <span class="material-icons icon-base">remove</span>
         </button>
         <span id="zoomLevelLabel" class="text-xs font-mono font-medium text-slate-700 w-11 text-center">100%</span>
         <button type="button" onclick="CanvasController.zoomBy(0.1)" title="放大畫布" class="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">
-          <span class="material-icons" style="font-size: 16px;">add</span>
+          <span class="material-icons icon-base">add</span>
         </button>
         <div class="h-4 w-px bg-slate-200 mx-0.5"></div>
         <button type="button" onclick="CanvasController.resetView()" title="重設畫布位置與縮放 (100%)" class="px-2 h-7 rounded-lg hover:bg-slate-100 text-[11px] font-medium text-slate-600 cursor-pointer">
@@ -255,28 +289,26 @@
         <div class="w-12 h-12 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-md">
           <span class="material-icons" style="font-size: 24px;">keyboard_return</span>
         </div>
-        <span class="text-xs font-bold bg-white/95 px-3 py-1 rounded-full shadow-xs">放開滑鼠即可歸還器材庫</span>
+        <span class="text-xs font-bold bg-white/95 px-3 py-1 rounded-full shadow-sm">放開滑鼠即可歸還器材庫</span>
       </div>
 
-      <!-- 右側邊欄頂部：同級三並列分頁標籤列 -->
-      <div class="p-2 border-b border-slate-200/80 bg-slate-50/80 shrink-0">
-        <div class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-200/70">
-          <button type="button" id="sidebarTab_catalog" onclick="SidebarController.setTab('catalog')" title="可用器材庫"
-            class="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[11px] font-semibold bg-white text-slate-900 shadow-2xs transition-all cursor-pointer whitespace-nowrap">
-            <span class="material-icons" style="font-size: 14px;">inventory_2</span>
-            <span>器材庫</span>
-          </button>
-          <button type="button" id="sidebarTab_tools" onclick="SidebarController.setTab('tools')" title="繪製工具"
-            class="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap">
-            <span class="material-icons" style="font-size: 14px;">draw</span>
-            <span>繪製工具</span>
-          </button>
-          <button type="button" id="sidebarTab_layers" onclick="SidebarController.setTab('layers')" title="顯示圖層控制"
-            class="flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap">
-            <span class="material-icons" style="font-size: 14px;">layers</span>
-            <span>圖層</span>
-          </button>
-        </div>
+      <!-- 右側邊欄頂部：同級三並列分頁標籤列（精簡無外層圓角容器） -->
+      <div class="grid grid-cols-3 border-b border-slate-200/80 bg-white shrink-0">
+        <button type="button" id="sidebarTab_catalog" onclick="SidebarController.setTab('catalog')" title="可用器材庫"
+          class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-slate-900 text-[11px] font-semibold text-slate-900 bg-slate-50/70 transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-sm">inventory_2</span>
+          <span>器材庫</span>
+        </button>
+        <button type="button" id="sidebarTab_tools" onclick="SidebarController.setTab('tools')" title="繪製工具"
+          class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-sm">draw</span>
+          <span>繪製工具</span>
+        </button>
+        <button type="button" id="sidebarTab_layers" onclick="SidebarController.setTab('layers')" title="顯示圖層控制"
+          class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50/50 transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-sm">layers</span>
+          <span>圖層</span>
+        </button>
       </div>
 
       <!-- 分頁 1：可用器材庫 -->
@@ -285,10 +317,10 @@
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="text-xs font-bold text-slate-700 tracking-wide truncate">DragManage 清冊</span>
-              <a href="https://leonleedig.github.io/DragManage/app.html" target="_blank" rel="noopener noreferrer"
+              <a id="sourceCatalogLink" href="#" target="_blank" rel="noopener noreferrer"
                 title="開啟原始 DragManage 設備清冊網頁"
                 class="text-slate-400 hover:text-slate-700 inline-flex items-center shrink-0">
-                <span class="material-icons" style="font-size: 14px;">open_in_new</span>
+                <span class="material-icons icon-sm">open_in_new</span>
               </a>
             </div>
             <span id="catalogCountBadge" class="text-[11px] text-slate-500 font-medium shrink-0">0/0 可用</span>
@@ -296,7 +328,7 @@
 
           <!-- 搜尋框 -->
           <div class="relative">
-            <span class="material-icons text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" style="font-size: 16px;">search</span>
+            <span class="material-icons icon-base text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
             <input type="text" id="equipmentSearchInput" oninput="SidebarController.render()" placeholder="搜尋代稱、本名、位置或型號..."
               class="w-full pl-8 pr-3 py-1.5 bg-slate-100/80 border border-slate-200/80 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 transition-colors">
           </div>
@@ -306,13 +338,13 @@
         </div>
 
         <!-- 器材清單（同本名自動摺疊收合，展開後可拖放個別代稱器材） -->
-        <div id="sidebarEquipmentList" class="flex-1 overflow-y-auto p-2.5 space-y-2.5"></div>
+        <div id="sidebarEquipmentList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
 
         <!-- 底部自訂虛擬器材按鈕 -->
         <div class="p-2.5 border-t border-slate-100 bg-slate-50/70">
           <button type="button" onclick="UIController.openCustomEquipmentModal()"
             class="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 hover:border-slate-500 hover:bg-white text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">add_circle_outline</span>
+            <span class="material-icons icon-base">add_circle_outline</span>
             <span>登錄額外規劃器材 (+1)</span>
           </button>
         </div>
@@ -326,7 +358,7 @@
           <button type="button" id="toolBtn_select" onclick="CanvasController.setTool('select')"
             class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-900 bg-slate-900 text-white text-left transition-all cursor-pointer">
             <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 mt-0.5">
-              <span class="material-icons" style="font-size: 18px;">near_me</span>
+              <span class="material-icons">near_me</span>
             </div>
             <div class="min-w-0">
               <div class="text-xs font-bold">移動 / 選取</div>
@@ -338,7 +370,7 @@
           <button type="button" id="toolBtn_zone" onclick="CanvasController.setTool('zone')"
             class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 text-slate-800 text-left transition-all cursor-pointer">
             <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
-              <span class="material-icons" style="font-size: 18px;">crop_free</span>
+              <span class="material-icons">crop_free</span>
             </div>
             <div class="min-w-0">
               <div class="text-xs font-bold">場地區域框</div>
@@ -350,7 +382,7 @@
           <button type="button" id="toolBtn_note" onclick="CanvasController.setTool('note')"
             class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 text-slate-800 text-left transition-all cursor-pointer">
             <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
-              <span class="material-icons" style="font-size: 18px;">sticky_note_2</span>
+              <span class="material-icons">sticky_note_2</span>
             </div>
             <div class="min-w-0">
               <div class="text-xs font-bold">討論便利貼</div>
@@ -361,7 +393,7 @@
 
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-[11px] text-slate-500">
           <div class="font-semibold text-slate-700 flex items-center gap-1">
-            <span class="material-icons text-slate-400" style="font-size: 14px;">tips_and_updates</span>
+            <span class="material-icons icon-sm text-slate-400">tips_and_updates</span>
             <span>拉線與檢視小提示</span>
           </div>
           <p class="leading-relaxed">• 點擊器材圓周上的 <span class="font-semibold text-slate-700">+</span> 拉線點即可選擇音訊、影像、無線或電控連線。</p>
@@ -387,7 +419,7 @@
         <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
           <span id="inspectorTitle" class="text-xs font-bold text-slate-800">項目屬性</span>
           <button type="button" onclick="InspectorController.close()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">close</span>
+            <span class="material-icons icon-base">close</span>
           </button>
         </div>
         <div id="inspectorBody" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs"></div>
@@ -396,15 +428,15 @@
   </div>
 
   <!-- 彈窗 1：匯出與團隊討論報告 -->
-  <div id="shareModal" onclick="UIController.closeModal('shareModal')" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="shareModal" onclick="UIController.closeModal('shareModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-lg">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
         <div class="flex items-center gap-2">
           <span class="material-icons text-slate-800">forum</span>
           <h2 class="text-sm font-bold text-slate-900">方案清單與討論匯出</h2>
         </div>
         <button type="button" onclick="UIController.closeModal('shareModal')" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer">
-          <span class="material-icons" style="font-size: 18px;">close</span>
+          <span class="material-icons">close</span>
         </button>
       </div>
       <div class="p-5 space-y-4 text-xs">
@@ -416,21 +448,21 @@
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <button type="button" onclick="PlanManager.copySummaryToClipboard()"
             class="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">content_copy</span>
+            <span class="material-icons icon-base">content_copy</span>
             <span>複製討論文字摘要</span>
           </button>
           <button type="button" onclick="PlanManager.exportPngImage()"
             class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">image</span>
+            <span class="material-icons icon-base">image</span>
             <span>匯出圖檔 (.png)</span>
           </button>
           <button type="button" onclick="PlanManager.exportJsonFile()"
             class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">download</span>
+            <span class="material-icons icon-base">download</span>
             <span>匯出配置檔 (.json)</span>
           </button>
           <label class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">upload_file</span>
+            <span class="material-icons icon-base">upload_file</span>
             <span>載入夥伴方案</span>
             <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
           </label>
@@ -440,12 +472,12 @@
   </div>
 
   <!-- 彈窗 2：新增自訂規劃器材 -->
-  <div id="customEquipmentModal" onclick="UIController.closeModal('customEquipmentModal')" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="customEquipmentModal" onclick="UIController.closeModal('customEquipmentModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-sm">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
         <h2 class="text-sm font-bold text-slate-900">登錄額外規劃器材 (+1 份)</h2>
         <button type="button" onclick="UIController.closeModal('customEquipmentModal')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer">
-          <span class="material-icons" style="font-size: 18px;">close</span>
+          <span class="material-icons">close</span>
         </button>
       </div>
       <div class="p-5 space-y-3 text-xs">
@@ -493,15 +525,15 @@
   </div>
 
   <!-- 彈窗 3：儲存方案（輸入名稱後選擇存入雲端或匯出 *.json） -->
-  <div id="savePlanModal" onclick="UIController.closeModal('savePlanModal')" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-sm rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="savePlanModal" onclick="UIController.closeModal('savePlanModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-sm">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
         <div class="flex items-center gap-2">
-          <span class="material-icons text-slate-800" style="font-size: 18px;">save</span>
+          <span class="material-icons text-slate-800">save</span>
           <h2 class="text-sm font-bold text-slate-900">儲存方案</h2>
         </div>
         <button type="button" onclick="UIController.closeModal('savePlanModal')" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 flex items-center justify-center cursor-pointer">
-          <span class="material-icons" style="font-size: 18px;">close</span>
+          <span class="material-icons">close</span>
         </button>
       </div>
       <div class="p-5 space-y-3.5 text-xs">
@@ -518,12 +550,12 @@
         <div class="grid grid-cols-2 gap-2 pt-2">
           <button type="button" id="savePlanCloudBtn" onclick="PlanManager.commitSaveModal('cloud')"
             class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">cloud_upload</span>
+            <span class="material-icons icon-base">cloud_upload</span>
             <span id="savePlanCloudLabel">存入雲端</span>
           </button>
           <button type="button" onclick="PlanManager.commitSaveModal('json')"
             class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
-            <span class="material-icons" style="font-size: 16px;">download</span>
+            <span class="material-icons icon-base">download</span>
             <span>匯出 *.json</span>
           </button>
         </div>
@@ -531,49 +563,70 @@
     </div>
   </div>
 
-  <!-- 彈窗 4：載入方案（Firestore 雲端方案存庫 + 匯入 *.json） -->
-  <div id="cloudPlansModal" onclick="UIController.closeModal('cloudPlansModal')" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[85vh]">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
-        <div class="flex items-center gap-2 min-w-0">
-          <span class="material-icons text-indigo-600">folder_open</span>
-          <div class="min-w-0">
-            <h2 class="text-sm font-bold text-slate-900 truncate">載入方案（雲端方案庫 / 匯入 JSON）</h2>
-            <p id="cloudModalSubtitle" class="text-[11px] text-slate-400 truncate">Firestore · AV-SandBox · plans</p>
-          </div>
-        </div>
+  <!-- 彈窗 4：載入方案（Firestore 雲端方案存庫 + 匯入本機檔案） -->
+  <div id="cloudPlansModal" onclick="UIController.closeModal('cloudPlansModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+        <h2 class="text-sm font-bold text-slate-900 truncate">載入方案</h2>
         <div class="flex items-center gap-1 shrink-0">
           <button type="button" onclick="CloudService.fetchCloudPlans(true)" title="重新整理雲端清單"
             class="w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer">
-            <span class="material-icons" style="font-size: 18px;">refresh</span>
+            <span class="material-icons">refresh</span>
           </button>
           <button type="button" onclick="UIController.closeModal('cloudPlansModal')"
             class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer">
-            <span class="material-icons" style="font-size: 18px;">close</span>
+            <span class="material-icons">close</span>
           </button>
         </div>
       </div>
 
-      <div class="p-4 border-b border-slate-100 flex items-center gap-2 shrink-0">
-        <div class="relative flex-1">
-          <span class="material-icons text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" style="font-size: 16px;">search</span>
+      <div class="px-4 py-3 border-b border-slate-100 shrink-0">
+        <div class="relative">
+          <span class="material-icons icon-base text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
           <input type="text" id="cloudSearchInput" oninput="CloudService.renderCloudList()" placeholder="搜尋雲端方案名稱或提案人..."
             class="w-full pl-8 pr-3 py-1.5 bg-slate-100/80 border border-slate-200/80 rounded-lg text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400">
         </div>
-        <label class="shrink-0 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center gap-1 cursor-pointer">
-          <span class="material-icons text-slate-500" style="font-size: 15px;">upload_file</span>
-          <span>匯入 *.json</span>
-          <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
-        </label>
       </div>
 
-      <div id="cloudPlansList" class="flex-1 overflow-y-auto p-4 space-y-2.5 text-xs"></div>
+      <div id="cloudPlansList" class="flex-1 overflow-y-auto p-4 space-y-2 text-xs"></div>
+
+      <!-- 底部操作列（左至右：按住刪除、載入、匯入本機檔案） -->
+      <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0 text-xs">
+        <button type="button" id="cloudDeleteHoldBtn"
+          onpointerdown="CloudService.startHoldDelete(event)"
+          onpointerup="CloudService.cancelHoldDelete()"
+          onpointerleave="CloudService.cancelHoldDelete()"
+          onpointercancel="CloudService.cancelHoldDelete()"
+          disabled
+          title="按住不放超過 3 秒以刪除勾選的雲端方案"
+          class="relative overflow-hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold flex items-center justify-center gap-1.5 transition-colors select-none touch-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          <span id="cloudDeleteHoldProgress" class="pointer-events-none absolute inset-y-0 left-0 w-0 bg-rose-600/25"></span>
+          <span class="material-icons icon-md relative z-10">delete_outline</span>
+          <span id="cloudDeleteHoldLabel" class="relative z-10 whitespace-nowrap">按住刪除</span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button type="button" id="cloudLoadSelectedBtn"
+            onclick="CloudService.loadSelectedCloudPlans()"
+            disabled
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
+            <span class="material-icons icon-md">folder_open</span>
+            <span id="cloudLoadSelectedLabel">載入</span>
+          </button>
+
+          <label class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+            <span class="material-icons icon-md text-slate-500">upload_file</span>
+            <span>匯入本機檔案</span>
+            <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
+          </label>
+        </div>
+      </div>
     </div>
   </div>
 
   <!-- 彈窗 5：雲端存檔版本衝突確認 -->
-  <div id="cloudConflictModal" onclick="UIController.closeModal('cloudConflictModal')" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex items-center justify-center p-4">
-    <div onclick="event.stopPropagation()" class="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+  <div id="cloudConflictModal" onclick="UIController.closeModal('cloudConflictModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-md">
       <div class="px-5 py-3.5 border-b border-amber-100 bg-amber-50/80 flex items-center gap-2">
         <span class="material-icons text-amber-600">warning_amber</span>
         <h2 class="text-sm font-bold text-amber-900">偵測到雲端版本衝突</h2>
@@ -647,6 +700,17 @@
   <script>
     /**
      * ============================================================================
+     * Utils：共用基礎工具（統一 ID 產生器）
+     * ============================================================================
+     */
+    const Utils = {
+      uid(prefix = 'id') {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      }
+    };
+
+    /**
+     * ============================================================================
      * Config：資料來源（與 DragManage 試算表完全同步）與連線視覺樣式定義
      * ============================================================================
      */
@@ -659,7 +723,7 @@
       STORAGE_KEY: 'av_stage_planner_plans_v3',
       MAX_PLANS: 8,
       TAB_COLLAPSE_THRESHOLD: 4,
-      NODE_RADIUS: 34,
+      NODE_RADIUS: 42,
 
       CABLE_TYPES: {
         audio:    { label: '音訊線', shortLabel: '音訊', icon: 'graphic_eq', color: '#2563eb', dash: '',    marker: 'url(#arrow-audio)' },
@@ -668,11 +732,12 @@
         power:    { label: '電源/控制', shortLabel: '電控', icon: 'bolt',       color: '#d97706', dash: '3,3', marker: 'url(#arrow-power)' }
       },
 
+      // 精簡為純外框代表色鍵值對（Single Source of Truth）
       CATEGORY_COLORS: {
-        '音控':     { ring: '#2563eb', bg: '#eff6ff', text: '#1d4ed8' },
-        '媒體':     { ring: '#059669', bg: '#ecfdf5', text: '#047857' },
-        '攝錄':     { ring: '#7c3aed', bg: '#f5f3ff', text: '#6d28d9' },
-        '固定設備': { ring: '#475569', bg: '#f1f5f9', text: '#334155' }
+        '音控':     '#2563eb',
+        '媒體':     '#059669',
+        '攝錄':     '#7c3aed',
+        '固定設備': '#475569'
       },
 
       STATUS_BADGES: {
@@ -713,7 +778,6 @@
         panX: 0,
         panY: 0,
         activeTool: 'select', // 'select' | 'zone' | 'note'
-        activeCableType: 'audio',
         visibleCableTypes: new Set(['audio', 'video', 'wireless', 'power']),
         hiddenEquipmentCategories: new Set(),
         showZones: true,
@@ -902,6 +966,9 @@
       },
 
       async init(isManual = false) {
+        const sourceLink = document.getElementById('sourceCatalogLink');
+        if (sourceLink) sourceLink.href = Config.SOURCE_APP_URL;
+
         if (this.isSyncing) return;
         this.isSyncing = true;
         this.setSyncStatus('loading', '同步中');
@@ -947,7 +1014,7 @@
 
       createEmptyPlanObj(name, author = '') {
         return {
-          id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: Utils.uid('plan'),
           name: name || '新配置方案',
           author: author || '',
           schemaVersion: 1,
@@ -964,6 +1031,15 @@
 
       getCurrentPlan() {
         return AppState.plans.find(p => p.id === AppState.currentPlanId) || AppState.plans[0];
+      },
+
+      // 統一刷新工作區各模組並選擇性儲存
+      refreshWorkspace({ tabs = false, canvas = true, sidebar = true, layers = true, save = true, skipCloud = false } = {}) {
+        if (tabs) this.renderPlanTabs();
+        if (canvas) CanvasController.renderAll();
+        if (sidebar) SidebarController.render();
+        if (layers) LayerController.render();
+        if (save) this.saveToStorage(skipCloud);
       },
 
       init() {
@@ -991,16 +1067,13 @@
           AppState.currentPlanId = initial.id;
         }
 
-        this.renderPlanTabs();
-        CanvasController.renderAll();
-        SidebarController.render();
-        LayerController.render();
+        this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: false });
         this.setAutoSaveIndicator(this.getCurrentPlan()?.cloudId ? '雲端已自動儲存' : '本機已自動儲存', false);
       },
 
       normalizePlan(raw) {
         return {
-          id: raw.id || `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          id: raw.id || Utils.uid('plan'),
           name: String(raw.name || '未命名方案').trim() || '未命名方案',
           author: String(raw.author || ''),
           schemaVersion: Number(raw.schemaVersion) || 1,
@@ -1067,7 +1140,6 @@
         const plan = this.createEmptyPlanObj(candidate);
         AppState.plans.push(plan);
         this.switchPlan(plan.id);
-        this.saveToStorage(true);
         UIController.showToast(`已建立新分頁：${plan.name}`);
       },
 
@@ -1077,7 +1149,7 @@
         const cur = this.getCurrentPlan();
         if (!cur) return;
         const copy = JSON.parse(JSON.stringify(cur));
-        copy.id = `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        copy.id = Utils.uid('plan');
         copy.name = `${cur.name} (對照)`;
         copy.cloudId = null;
         copy.revision = 0;
@@ -1085,7 +1157,6 @@
         copy.updatedAt = new Date().toISOString();
         AppState.plans.push(copy);
         this.switchPlan(copy.id);
-        this.saveToStorage(true);
         UIController.showToast(`已複製對照提案：${copy.name}`);
       },
 
@@ -1096,11 +1167,7 @@
         AppState.canvas.radialMenuNodeId = null;
         InspectorController.close();
         UIController.closeAllDropdowns();
-        this.renderPlanTabs();
-        CanvasController.renderAll();
-        SidebarController.render();
-        LayerController.render();
-        this.saveToStorage(true);
+        this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: true, skipCloud: true });
       },
 
       closePlanTab(planId, event) {
@@ -1119,11 +1186,7 @@
           AppState.canvas.radialMenuNodeId = null;
           InspectorController.close();
         }
-        this.renderPlanTabs();
-        CanvasController.renderAll();
-        SidebarController.render();
-        LayerController.render();
-        this.saveToStorage(true);
+        this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: true, skipCloud: true });
         UIController.showToast(`已關閉分頁：${removed.name}`);
       },
 
@@ -1142,10 +1205,7 @@
         AppState.canvas.selectedEntity = null;
         AppState.canvas.radialMenuNodeId = null;
         InspectorController.close();
-        CanvasController.renderAll();
-        SidebarController.render();
-        LayerController.render();
-        this.saveToStorage();
+        this.refreshWorkspace({ tabs: false, canvas: true, sidebar: true, layers: true, save: true });
         UIController.showToast('已清空目前畫布並歸還全部器材');
       },
 
@@ -1178,8 +1238,8 @@
           switcherMenu.innerHTML = AppState.plans.map(plan => {
             const isActive = plan.id === AppState.currentPlanId;
             const badgeIcon = plan.isLocked
-              ? '<span class="material-icons shrink-0 text-amber-500" style="font-size: 13px;">lock</span>'
-              : (plan.cloudId ? '<span class="material-icons shrink-0 text-indigo-500" style="font-size: 13px;">cloud_done</span>' : '');
+              ? '<span class="material-icons icon-xs shrink-0 text-amber-500">lock</span>'
+              : (plan.cloudId ? '<span class="material-icons icon-xs shrink-0 text-indigo-500">cloud_done</span>' : '');
             return `
               <div class="flex items-center justify-between gap-1 px-2 py-1 hover:bg-slate-50 ${isActive ? 'bg-slate-100/90 font-semibold text-slate-900' : 'text-slate-600'}">
                 <button type="button" onclick="PlanManager.switchPlan('${plan.id}')" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-1 pl-1 cursor-pointer">
@@ -1188,7 +1248,7 @@
                 </button>
                 <button type="button" onclick="PlanManager.closePlanTab('${plan.id}', event)" title="關閉此分頁"
                   class="w-5 h-5 rounded-md hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0 cursor-pointer">
-                  <span class="material-icons" style="font-size: 13px;">close</span>
+                  <span class="material-icons icon-xs">close</span>
                 </button>
               </div>
             `;
@@ -1199,13 +1259,13 @@
           container.innerHTML = AppState.plans.map(plan => {
             const isActive = plan.id === AppState.currentPlanId;
             const badgeIcon = plan.isLocked
-              ? '<span class="material-icons shrink-0 text-amber-400" style="font-size: 12px;">lock</span>'
-              : (plan.cloudId ? `<span class="material-icons shrink-0 ${isActive ? 'text-indigo-300' : 'text-indigo-500'}" style="font-size: 12px;">cloud_done</span>` : '');
+              ? '<span class="material-icons icon-xs shrink-0 text-amber-400">lock</span>'
+              : (plan.cloudId ? `<span class="material-icons icon-xs shrink-0 ${isActive ? 'text-indigo-300' : 'text-indigo-500'}">cloud_done</span>` : '');
             return `
               <div title="${UIController.escapeHtml(plan.name)}${plan.author ? ' · ' + UIController.escapeHtml(plan.author) : ''}${plan.cloudId ? ' (已同步雲端)' : ''}"
                 class="shrink-0 max-w-[240px] pl-2.5 pr-1 py-1 rounded-lg text-xs font-medium inline-flex items-center gap-1 transition-all ${
                   isActive
-                    ? 'bg-slate-900 text-white shadow-2xs'
+                    ? 'bg-slate-900 text-white shadow-sm'
                     : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
                 }">
                 <button type="button" onclick="PlanManager.switchPlan('${plan.id}')" class="inline-flex items-center gap-1 min-w-0 cursor-pointer">
@@ -1216,7 +1276,7 @@
                   class="w-4 h-4 rounded-md inline-flex items-center justify-center shrink-0 cursor-pointer ${
                     isActive ? 'text-slate-300 hover:text-white hover:bg-white/15' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-300/60'
                   }">
-                  <span class="material-icons" style="font-size: 12px;">close</span>
+                  <span class="material-icons icon-xs">close</span>
                 </button>
               </div>
             `;
@@ -1284,10 +1344,10 @@
           lines.push('（尚未建立連線）');
         } else {
           plan.cables.forEach((c, i) => {
-            const fromNode = plan.nodes.find(n => n.id === c.from);
-            const toNode = plan.nodes.find(n => n.id === c.to);
+            const fromLabel = this.getEntityLabel(plan, c.from);
+            const toLabel = this.getEntityLabel(plan, c.to);
             const typeInfo = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
-            lines.push(`${i + 1}. [${typeInfo.shortLabel}] ${fromNode?.alias || '?'} → ${toNode?.alias || '?'}${c.note ? '（' + c.note + '）' : ''}`);
+            lines.push(`${i + 1}. [${typeInfo.shortLabel}] ${fromLabel} → ${toLabel}${c.note ? '（' + c.note + '）' : ''}`);
           });
         }
 
@@ -1295,15 +1355,38 @@
           lines.push('');
           lines.push('--- 討論便利貼 ---');
           plan.notes.forEach((nt, i) => {
-            lines.push(`${i + 1}. ${nt.text.replace(/\n/g, ' ')}`);
+            const title = String(nt.title ?? '討論便利貼').trim() || '討論便利貼';
+            const content = String(nt.text || '').replace(/\n/g, ' ').trim();
+            lines.push(`${i + 1}. 【${title}】${content || '（無內容）'}`);
           });
         }
         return lines.join('\n');
       },
 
-      copySummaryToClipboard() {
+      // 取得連線端點（器材節點或討論便利貼）的顯示名稱
+      getEntityLabel(plan, entityId) {
+        if (!plan || !entityId) return '?';
+        const node = plan.nodes.find(n => n.id === entityId);
+        if (node) return node.alias || node.item || '?';
+        const note = plan.notes.find(n => n.id === entityId);
+        if (note) {
+          const title = String(note.title ?? '討論便利貼').trim() || '討論便利貼';
+          return `便利貼：${title}`;
+        }
+        return '?';
+      },
+
+      async copySummaryToClipboard() {
         const el = document.getElementById('planSummaryText');
         if (!el) return;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(el.value);
+            UIController.showToast('已複製討論摘要至剪貼簿');
+            return;
+          }
+        } catch (e) { /* iframe 限制時自動降級使用 execCommand */ }
+
         el.select();
         el.setSelectionRange(0, 99999);
         try {
@@ -1345,7 +1428,7 @@
             }
             const imported = this.normalizePlan({
               ...raw,
-              id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              id: Utils.uid('plan'),
               cloudId: null,
               revision: 0,
               isLocked: false
@@ -1354,7 +1437,6 @@
             UIController.closeModal('cloudPlansModal');
             UIController.closeModal('shareModal');
             this.switchPlan(imported.id);
-            this.saveToStorage(true);
             UIController.showToast(`已於新分頁匯入方案：${imported.name}`);
           } catch (e) {
             UIController.showToast('匯入失敗：請確認為有效的方案 JSON 檔案');
@@ -1368,13 +1450,7 @@
         const plan = this.getCurrentPlan();
         if (!plan) return;
 
-        const visibleNodes = plan.nodes.filter(n => !AppState.canvas.hiddenEquipmentCategories.has(n.category || '未分類'));
-        const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
-        const visibleCables = plan.cables.filter(c =>
-          AppState.canvas.visibleCableTypes.has(c.type) &&
-          visibleNodeIds.has(c.from) &&
-          visibleNodeIds.has(c.to)
-        );
+        const { visibleNodes, visibleEndpointMap, visibleCables, angleMap } = CanvasController.getVisibleGraph(plan);
         const visibleZones = AppState.canvas.showZones ? plan.zones : [];
         const visibleNotes = AppState.canvas.showNotes ? plan.notes : [];
 
@@ -1383,7 +1459,7 @@
           return;
         }
 
-        // 計算世界座標包圍盒
+        const R = Config.NODE_RADIUS;
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         const expand = (x1, y1, x2, y2) => {
           minX = Math.min(minX, x1);
@@ -1392,8 +1468,11 @@
           maxY = Math.max(maxY, y2);
         };
         visibleZones.forEach(z => expand(z.x, z.y, z.x + z.w, z.y + z.h));
-        visibleNodes.forEach(n => expand(n.x - 60, n.y - 50, n.x + 60, n.y + 72));
-        visibleNotes.forEach(nt => expand(nt.x, nt.y, nt.x + 190, nt.y + 115));
+        visibleNodes.forEach(n => expand(n.x - R - 12, n.y - R - 12, n.x + R + 12, n.y + R + 12));
+        visibleNotes.forEach(nt => {
+          if (nt.collapsed) expand(nt.x, nt.y, nt.x + 36, nt.y + 36);
+          else expand(nt.x, nt.y, nt.x + 192, nt.y + 115);
+        });
 
         const pad = 70;
         const headerH = 68;
@@ -1433,7 +1512,7 @@
         ctx.fillText(subText, 24, 52);
 
         // 右上訊號圖例
-        const legendTypes = ['audio', 'video', 'wireless', 'power'];
+        const legendTypes = Object.keys(Config.CABLE_TYPES);
         let lx = width - 24;
         ctx.font = '12px "Noto Sans TC", "Inter", sans-serif';
         for (let i = legendTypes.length - 1; i >= 0; i--) {
@@ -1473,24 +1552,15 @@
           ctx.fillText(z.label || '場地區域', zx + 12, zy + 22);
         });
 
-        // 繪製訊號線
-        const angleMap = CanvasController.computeCableAngleMap(visibleCables, visibleNodes);
-        const R = Config.NODE_RADIUS;
+        // 繪製訊號線（共用幾何計算函式，支援器材與便利貼端點）
         visibleCables.forEach(c => {
-          const fromNode = visibleNodes.find(n => n.id === c.from);
-          const toNode = visibleNodes.find(n => n.id === c.to);
-          if (!fromNode || !toNode) return;
+          const fromEntity = visibleEndpointMap.get(c.from);
+          const toEntity = visibleEndpointMap.get(c.to);
+          if (!fromEntity || !toEntity) return;
           const { startAngle, endAngle } = angleMap.get(c.id) || { startAngle: 0, endAngle: Math.PI };
-          const sx = fromNode.x + offsetX + Math.cos(startAngle) * R;
-          const sy = fromNode.y + offsetY + Math.sin(startAngle) * R;
-          const ex = toNode.x + offsetX + Math.cos(endAngle) * R;
-          const ey = toNode.y + offsetY + Math.sin(endAngle) * R;
-          const dist = Math.hypot(ex - sx, ey - sy);
-          const ctrl = Math.min(110, Math.max(36, dist * 0.32));
-          const c1x = sx + Math.cos(startAngle) * ctrl;
-          const c1y = sy + Math.sin(startAngle) * ctrl;
-          const c2x = ex + Math.cos(endAngle) * ctrl;
-          const c2y = ey + Math.sin(endAngle) * ctrl;
+          const { sx, sy, ex, ey, c1x, c1y, c2x, c2y } = CanvasController.computeCableGeometry(
+            fromEntity, toEntity, startAngle, endAngle, offsetX, offsetY
+          );
 
           const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
           ctx.strokeStyle = style.color;
@@ -1514,11 +1584,11 @@
           ctx.fill();
         });
 
-        // 繪製圓形器材節點
+        // 繪製圓形器材節點（圖標 + 器材名稱皆置於圓形容器內，圖標採中性色）
         visibleNodes.forEach(n => {
           const nx = n.x + offsetX;
           const ny = n.y + offsetY;
-          const catStyle = Config.CATEGORY_COLORS[n.category] || { ring: '#334155', bg: '#ffffff', text: '#0f172a' };
+          const ringColor = Config.CATEGORY_COLORS[n.category] || '#334155';
 
           ctx.save();
           ctx.shadowColor = 'rgba(15, 23, 42, 0.12)';
@@ -1530,45 +1600,79 @@
           ctx.fill();
           ctx.restore();
 
-          ctx.strokeStyle = catStyle.ring;
+          ctx.strokeStyle = ringColor;
           ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.arc(nx, ny, R, 0, Math.PI * 2);
           ctx.stroke();
 
-          // 圓心簡稱
-          ctx.fillStyle = catStyle.text;
-          ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+          // 解析 Material Icon 名稱並以中性色繪於圓內上方
+          const iconMatch = String(n.iconHtml || '').match(/>([^<]+)</);
+          const iconLigature = iconMatch ? iconMatch[1].trim() : 'devices';
+          ctx.fillStyle = '#334155';
+          ctx.font = '18px "Material Icons"';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          const shortTitle = (n.alias || n.item || '').slice(0, 6);
-          ctx.fillText(shortTitle, nx, ny);
+          ctx.fillText(iconLigature, nx, ny - 10);
 
-          // 圓下方完整代稱標籤
-          ctx.fillStyle = '#0f172a';
-          ctx.font = '600 11px "Noto Sans TC", sans-serif';
-          ctx.fillText(n.alias || n.item || '', nx, ny + R + 14);
+          // 器材名稱緊跟圖標繪於圓內下方（最多兩行）
+          ctx.fillStyle = '#1e293b';
+          ctx.font = '600 10px "Noto Sans TC", sans-serif';
+          const label = String(n.alias || n.item || '').trim();
+          if (label.length <= 6) {
+            ctx.fillText(label, nx, ny + 12);
+          } else {
+            ctx.fillText(label.slice(0, 6), nx, ny + 8);
+            ctx.fillText(label.slice(6, 12) + (label.length > 12 ? '…' : ''), nx, ny + 20);
+          }
           ctx.textAlign = 'left';
           ctx.textBaseline = 'alphabetic';
         });
 
-        // 繪製便利貼
+        // 繪製便利貼（支援折疊圖標與展開標題／內容樣式）
         visibleNotes.forEach(nt => {
           const x = nt.x + offsetX;
           const y = nt.y + offsetY;
+          if (nt.collapsed) {
+            ctx.fillStyle = '#fef3c7';
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(x, y, 36, 36, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#78350f';
+            ctx.font = '18px "Material Icons"';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('sticky_note_2', x + 18, y + 18);
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            return;
+          }
+
           ctx.fillStyle = '#fef3c7';
           ctx.strokeStyle = '#f59e0b';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.roundRect(x, y, 180, 96, 10);
+          ctx.roundRect(x, y, 192, 108, 10);
           ctx.fill();
           ctx.stroke();
 
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.75)';
+          ctx.beginPath();
+          ctx.roundRect(x, y, 192, 26, [10, 10, 0, 0]);
+          ctx.fill();
+
           ctx.fillStyle = '#78350f';
+          ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+          ctx.fillText(String(nt.title ?? '討論便利貼').slice(0, 14), x + 10, y + 17);
+
           ctx.font = '12px "Noto Sans TC", sans-serif';
           const textLines = String(nt.text || '').split('\n').slice(0, 4);
           textLines.forEach((line, idx) => {
-            ctx.fillText(line.slice(0, 16), x + 10, y + 24 + idx * 18);
+            ctx.fillText(line.slice(0, 16), x + 10, y + 44 + idx * 17);
           });
         });
 
@@ -1585,13 +1689,17 @@
 
     /**
      * ============================================================================
-     * CloudService：Firestore (av-sandobx) 雲端方案存讀、檔名對齊與衝突處理
+     * CloudService：Firestore (av-sandobx) 雲端方案存讀、複選載入與長按 3 秒刪除
      * ============================================================================
      */
     const CloudService = {
       cloudPlansCache: [],
+      selectedCloudIds: [],
       pendingConflict: null,
-      deleteArmedId: null,
+      holdDeleteTimer: null,
+      holdDeleteRaf: null,
+      holdDeleteStart: 0,
+      HOLD_DELETE_MS: 3000,
 
       sanitizeDocId(name) {
         let id = String(name || '').trim().replace(/\//g, '／');
@@ -1641,7 +1749,9 @@
           })),
           notes: (plan.notes || []).map(nt => ({
             id: String(nt.id),
+            title: String(nt.title ?? '討論便利貼'),
             text: String(nt.text || ''),
+            collapsed: Boolean(nt.collapsed),
             x: Math.round(Number(nt.x) || 0),
             y: Math.round(Number(nt.y) || 0)
           }))
@@ -1658,7 +1768,10 @@
 
       async openCloudModal() {
         UIController.closeAllDropdowns();
+        this.selectedCloudIds = [];
+        this.cancelHoldDelete();
         UIController.openModal('cloudPlansModal');
+        this.updateCloudFooter();
         await this.fetchCloudPlans(false);
       },
 
@@ -1679,16 +1792,44 @@
           });
           items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
           this.cloudPlansCache = items;
+          const validIds = new Set(items.map(i => i.cloudId));
+          this.selectedCloudIds = this.selectedCloudIds.filter(id => validIds.has(id));
           this.renderCloudList();
+          this.updateCloudFooter();
           if (showToast) UIController.showToast(`已更新雲端清單（共 ${items.length} 份方案）`);
         } catch (err) {
           console.error('讀取雲端方案失敗：', err);
           if (listEl) {
-            listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 leading-relaxed">
+            listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 leading-relaxed">
               讀取雲端方案失敗（${UIController.escapeHtml(err.message || '權限或網路異常')}）。請確認 Firestore 安全規則已允許讀取 <code>plans</code> 集合。
             </div>`;
           }
         }
+      },
+
+      toggleSelectCloudPlan(cloudId, event) {
+        if (event) event.stopPropagation();
+        const idx = this.selectedCloudIds.indexOf(cloudId);
+        if (idx >= 0) {
+          this.selectedCloudIds.splice(idx, 1);
+        } else {
+          this.selectedCloudIds.push(cloudId);
+        }
+        this.renderCloudList();
+        this.updateCloudFooter();
+      },
+
+      updateCloudFooter() {
+        const count = this.selectedCloudIds.length;
+        const delBtn = document.getElementById('cloudDeleteHoldBtn');
+        const delLabel = document.getElementById('cloudDeleteHoldLabel');
+        const loadBtn = document.getElementById('cloudLoadSelectedBtn');
+        const loadLabel = document.getElementById('cloudLoadSelectedLabel');
+
+        if (delBtn) delBtn.disabled = count === 0;
+        if (delLabel && !this.holdDeleteTimer) delLabel.textContent = count ? `按住刪除 (${count})` : '按住刪除';
+        if (loadBtn) loadBtn.disabled = count === 0;
+        if (loadLabel) loadLabel.textContent = count ? `載入 (${count})` : '載入';
       },
 
       renderCloudList() {
@@ -1709,45 +1850,204 @@
         }
 
         listEl.innerHTML = filtered.map(item => {
-          const opened = AppState.plans.find(p => p.cloudId === item.cloudId);
+          const isSelected = this.selectedCloudIds.includes(item.cloudId);
+          const opened = AppState.plans.some(p => p.cloudId === item.cloudId);
           const timeStr = item.updatedAt ? new Date(item.updatedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-          const isArmed = this.deleteArmedId === item.cloudId;
+          const details = [
+            `v${item.revision || 1}`,
+            item.author ? `提案人：${item.author}` : '',
+            `器材 ${(item.nodes || []).length} · 連線 ${(item.cables || []).length}`,
+            timeStr,
+            opened ? '已開啟' : ''
+          ].filter(Boolean).join(' · ');
+
           return `
-            <div class="p-3 rounded-xl border border-slate-200/90 hover:border-slate-300 bg-white flex items-center justify-between gap-3 transition-colors">
-              <div class="min-w-0 flex-1">
+            <div onclick="CloudService.loadCloudPlanIntoNewTab('${UIController.escapeAttr(item.cloudId)}')"
+              title="點擊直接載入此方案"
+              class="rounded-xl overflow-hidden flex items-stretch transition-colors cursor-pointer ${
+                isSelected ? 'bg-indigo-100/80 hover:bg-indigo-100' : 'bg-slate-100 hover:bg-slate-200/80'
+              }">
+              <div class="min-w-0 flex-1 px-3.5 py-2.5">
                 <div class="flex items-center gap-1.5">
-                  ${item.isLocked ? '<span class="material-icons text-amber-500 shrink-0" style="font-size: 14px;" title="已鎖定定案">lock</span>' : ''}
+                  ${item.isLocked ? '<span class="material-icons icon-sm text-amber-500 shrink-0" title="已鎖定定案">lock</span>' : ''}
                   <span class="font-bold text-slate-800 truncate">${UIController.escapeHtml(item.name || item.cloudId)}</span>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-mono shrink-0">v${item.revision || 1}</span>
                 </div>
-                <div class="text-[11px] text-slate-400 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                  ${item.author ? `<span>提案人：${UIController.escapeHtml(item.author)}</span>` : ''}
-                  <span>器材 ${(item.nodes || []).length} · 連線 ${(item.cables || []).length}</span>
-                  ${timeStr ? `<span>${timeStr}</span>` : ''}
+                <div class="text-[11px] text-slate-500 mt-1 truncate">
+                  ${UIController.escapeHtml(details)}
                 </div>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button type="button" onclick="CloudService.loadCloudPlanIntoNewTab('${UIController.escapeAttr(item.cloudId)}')"
-                  class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
-                    opened
-                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-800'
-                      : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                  }">
-                  ${opened ? '切換分頁' : '開新分頁'}
-                </button>
-                ${!item.isLocked ? `
-                  <button type="button" onclick="CloudService.deleteCloudPlan('${UIController.escapeAttr(item.cloudId)}')"
-                    title="${isArmed ? '再次點擊確認永久刪除' : '刪除雲端方案'}"
-                    class="px-2 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                      isArmed ? 'bg-rose-600 text-white' : 'text-slate-400 hover:text-rose-600 hover:bg-rose-50'
-                    }">
-                    ${isArmed ? '確認刪除' : '<span class="material-icons" style="font-size: 15px;">delete_outline</span>'}
-                  </button>
-                ` : ''}
-              </div>
+              <label onclick="event.stopPropagation()" title="勾選以批次載入或刪除"
+                class="w-12 shrink-0 flex items-center justify-center hover:bg-black/5 transition-colors cursor-pointer">
+                <input type="checkbox" ${isSelected ? 'checked' : ''}
+                  onchange="CloudService.toggleSelectCloudPlan('${UIController.escapeAttr(item.cloudId)}', event)"
+                  class="w-4 h-4 rounded accent-indigo-600 cursor-pointer">
+              </label>
             </div>
           `;
         }).join('');
+      },
+
+      async fetchAndNormalizePlan(cloudId) {
+        const { db, doc, getDoc } = window.FirestoreBridge;
+        const snap = await getDoc(doc(db, 'plans', cloudId));
+        if (!snap.exists()) return null;
+        return PlanManager.normalizePlan({
+          ...snap.data(),
+          id: Utils.uid('plan'),
+          cloudId: snap.id
+        });
+      },
+
+      async loadSelectedCloudPlans() {
+        if (!this.selectedCloudIds.length) return;
+        if (!this.ensureReady()) return;
+
+        const openCloudMap = new Map(AppState.plans.filter(p => p.cloudId).map(p => [p.cloudId, p]));
+        const alreadyOpenIds = [];
+        const newIds = [];
+
+        this.selectedCloudIds.forEach(cid => {
+          if (openCloudMap.has(cid)) alreadyOpenIds.push(cid);
+          else newIds.push(cid);
+        });
+
+        const availableSlots = Math.max(0, Config.MAX_PLANS - AppState.plans.length);
+        const allowedNewIds = newIds.slice(0, availableSlots);
+        const deductedIds = newIds.slice(availableSlots);
+
+        if (deductedIds.length > 0) {
+          const deductedSet = new Set(deductedIds);
+          this.selectedCloudIds = this.selectedCloudIds.filter(id => !deductedSet.has(id));
+        }
+
+        if (!allowedNewIds.length && !alreadyOpenIds.length) {
+          this.renderCloudList();
+          this.updateCloudFooter();
+          UIController.showToast(`同時開啟方案已達上限 (${Config.MAX_PLANS} 個)，已倒扣 ${deductedIds.length} 份勾選項目`);
+          return;
+        }
+
+        let lastPlanId = null;
+        let loadedNewCount = 0;
+
+        for (const cloudId of allowedNewIds) {
+          try {
+            const newPlan = await this.fetchAndNormalizePlan(cloudId);
+            if (!newPlan) continue;
+            AppState.plans.push(newPlan);
+            lastPlanId = newPlan.id;
+            loadedNewCount++;
+          } catch (err) {
+            console.error(`載入雲端方案 ${cloudId} 失敗：`, err);
+          }
+        }
+
+        if (!lastPlanId && alreadyOpenIds.length) {
+          lastPlanId = openCloudMap.get(alreadyOpenIds[alreadyOpenIds.length - 1])?.id || null;
+        }
+
+        this.selectedCloudIds = [];
+        UIController.closeModal('cloudPlansModal');
+        if (lastPlanId) {
+          PlanManager.switchPlan(lastPlanId);
+        } else {
+          PlanManager.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: true, skipCloud: true });
+        }
+
+        if (deductedIds.length > 0) {
+          UIController.showToast(`已載入 ${loadedNewCount} 份新方案（受上限 ${Config.MAX_PLANS} 分頁限制，倒扣 ${deductedIds.length} 份）`);
+        } else if (loadedNewCount > 0) {
+          UIController.showToast(`已於新分頁載入 ${loadedNewCount} 份雲端方案`);
+        } else if (alreadyOpenIds.length > 0) {
+          UIController.showToast('所選方案均已開啟，已切換至對應分頁');
+        }
+      },
+
+      startHoldDelete(event) {
+        if (event) event.preventDefault();
+        if (!this.selectedCloudIds.length || this.holdDeleteTimer) return;
+
+        this.holdDeleteStart = performance.now();
+        const bar = document.getElementById('cloudDeleteHoldProgress');
+        const label = document.getElementById('cloudDeleteHoldLabel');
+
+        const tick = (now) => {
+          const elapsed = now - this.holdDeleteStart;
+          const ratio = Math.min(1, elapsed / this.HOLD_DELETE_MS);
+          if (bar) bar.style.width = `${ratio * 100}%`;
+          if (label) {
+            const remain = Math.max(0.1, (this.HOLD_DELETE_MS - elapsed) / 1000).toFixed(1);
+            label.textContent = `持續按住 (${remain}s)`;
+          }
+          if (ratio < 1) {
+            this.holdDeleteRaf = requestAnimationFrame(tick);
+          }
+        };
+
+        this.holdDeleteRaf = requestAnimationFrame(tick);
+        this.holdDeleteTimer = setTimeout(() => {
+          this.cancelHoldDelete();
+          this.deleteSelectedCloudPlans();
+        }, this.HOLD_DELETE_MS);
+      },
+
+      cancelHoldDelete() {
+        if (this.holdDeleteTimer) {
+          clearTimeout(this.holdDeleteTimer);
+          this.holdDeleteTimer = null;
+        }
+        if (this.holdDeleteRaf) {
+          cancelAnimationFrame(this.holdDeleteRaf);
+          this.holdDeleteRaf = null;
+        }
+        const bar = document.getElementById('cloudDeleteHoldProgress');
+        if (bar) bar.style.width = '0%';
+        this.updateCloudFooter();
+      },
+
+      async deleteSelectedCloudPlans() {
+        if (!this.selectedCloudIds.length || !this.ensureReady()) return;
+        const { db, doc, deleteDoc } = window.FirestoreBridge;
+        const cacheMap = new Map(this.cloudPlansCache.map(p => [p.cloudId, p]));
+
+        let deletedCount = 0;
+        let lockedSkipped = 0;
+        const deletedIds = new Set();
+
+        for (const cloudId of [...this.selectedCloudIds]) {
+          if (cacheMap.get(cloudId)?.isLocked) {
+            lockedSkipped++;
+            continue;
+          }
+          try {
+            await deleteDoc(doc(db, 'plans', cloudId));
+            deletedIds.add(cloudId);
+            deletedCount++;
+          } catch (err) {
+            console.error(`刪除雲端方案 ${cloudId} 失敗：`, err);
+          }
+        }
+
+        if (deletedIds.size > 0) {
+          this.cloudPlansCache = this.cloudPlansCache.filter(p => !deletedIds.has(p.cloudId));
+          this.selectedCloudIds = this.selectedCloudIds.filter(id => !deletedIds.has(id));
+          AppState.plans.forEach(p => {
+            if (deletedIds.has(p.cloudId)) p.cloudId = null;
+          });
+          PlanManager.renderPlanTabs();
+        }
+        this.renderCloudList();
+        this.updateCloudFooter();
+
+        if (deletedCount > 0 && lockedSkipped > 0) {
+          UIController.showToast(`已刪除 ${deletedCount} 份雲端方案（略過 ${lockedSkipped} 份已鎖定定案）`);
+        } else if (deletedCount > 0) {
+          UIController.showToast(`已從雲端刪除 ${deletedCount} 份方案`);
+        } else if (lockedSkipped > 0) {
+          UIController.showToast('勾選的方案均已鎖定定案，無法刪除');
+        } else {
+          UIController.showToast('刪除失敗，請確認連線或權限');
+        }
       },
 
       async loadCloudPlanIntoNewTab(cloudId) {
@@ -1762,56 +2062,18 @@
         if (!this.ensureReady()) return;
 
         try {
-          const { db, doc, getDoc } = window.FirestoreBridge;
-          const snap = await getDoc(doc(db, 'plans', cloudId));
-          if (!snap.exists()) {
+          const newPlan = await this.fetchAndNormalizePlan(cloudId);
+          if (!newPlan) {
             UIController.showToast('找不到該雲端方案（可能已被移除）');
             return;
           }
-          const data = snap.data();
-          const newPlan = PlanManager.normalizePlan({
-            ...data,
-            id: `plan_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-            cloudId: snap.id
-          });
           AppState.plans.push(newPlan);
           UIController.closeModal('cloudPlansModal');
           PlanManager.switchPlan(newPlan.id);
-          PlanManager.saveToStorage(true);
           UIController.showToast(`已於新分頁載入雲端方案：${newPlan.name}`);
         } catch (err) {
           console.error('載入雲端方案失敗：', err);
           UIController.showToast('載入雲端方案失敗');
-        }
-      },
-
-      async deleteCloudPlan(cloudId) {
-        if (this.deleteArmedId !== cloudId) {
-          this.deleteArmedId = cloudId;
-          this.renderCloudList();
-          setTimeout(() => {
-            if (this.deleteArmedId === cloudId) {
-              this.deleteArmedId = null;
-              this.renderCloudList();
-            }
-          }, 3500);
-          return;
-        }
-        if (!this.ensureReady()) return;
-        try {
-          const { db, doc, deleteDoc } = window.FirestoreBridge;
-          await deleteDoc(doc(db, 'plans', cloudId));
-          this.deleteArmedId = null;
-          this.cloudPlansCache = this.cloudPlansCache.filter(p => p.cloudId !== cloudId);
-          AppState.plans.forEach(p => {
-            if (p.cloudId === cloudId) p.cloudId = null;
-          });
-          PlanManager.renderPlanTabs();
-          this.renderCloudList();
-          UIController.showToast(`已從雲端刪除：${cloudId}`);
-        } catch (err) {
-          console.error('刪除雲端方案失敗：', err);
-          UIController.showToast('刪除失敗（可能已鎖定或權限不足）');
         }
       },
 
@@ -1858,7 +2120,6 @@
           const payload = this.sanitizePlanPayload(plan);
           await setDoc(targetRef, payload);
 
-          // 若改名，刪除舊文件（未鎖定才刪）
           if (oldDocId && oldDocId !== targetDocId) {
             try {
               await deleteDoc(doc(db, 'plans', oldDocId));
@@ -1939,14 +2200,17 @@
     const SidebarController = {
       setTab(tabName) {
         AppState.sidebarTab = tabName;
+        const baseCls = 'flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 text-[11px] transition-colors cursor-pointer whitespace-nowrap';
         ['catalog', 'tools', 'layers'].forEach(t => {
           const btn = document.getElementById(`sidebarTab_${t}`);
           const pane = document.getElementById(`sidebarPane_${t}`);
           const active = t === tabName;
           if (btn) {
-            btn.className = active
-              ? 'flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[11px] font-semibold bg-white text-slate-900 shadow-2xs transition-all cursor-pointer whitespace-nowrap'
-              : 'flex items-center justify-center gap-1 py-1.5 px-1.5 rounded-lg text-[11px] font-medium text-slate-600 hover:text-slate-900 transition-all cursor-pointer whitespace-nowrap';
+            btn.className = `${baseCls} ${
+              active
+                ? 'border-slate-900 font-semibold text-slate-900 bg-slate-50/70'
+                : 'border-transparent font-medium text-slate-500 hover:text-slate-900 hover:bg-slate-50/50'
+            }`;
           }
           if (pane) pane.classList.toggle('hidden', !active);
         });
@@ -1986,7 +2250,6 @@
         const badge = document.getElementById('catalogCountBadge');
         if (badge) badge.textContent = `${availableItems.length}/${allItems.length} 可用`;
 
-        // 分類晶片
         const categories = ['全部', ...Array.from(new Set(allItems.map(i => i.category || '未分類')))];
         const chipsEl = document.getElementById('categoryChips');
         if (chipsEl) {
@@ -2001,7 +2264,6 @@
           }).join('');
         }
 
-        // 過濾與依本名分組摺疊
         const kw = (document.getElementById('equipmentSearchInput')?.value || '').trim().toLowerCase();
         const filtered = availableItems.filter(it => {
           const catOk = AppState.selectedCategory === '全部' || (it.category || '未分類') === AppState.selectedCategory;
@@ -2035,24 +2297,22 @@
             const isExpanded = AppState.expandedItemGroups.has(groupName) || Boolean(kw);
             const first = items[0];
             html.push(`
-              <div class="rounded-xl border border-slate-200/90 bg-slate-50/70 overflow-hidden">
+              <div class="rounded-xl bg-slate-100/80 overflow-hidden">
                 <button type="button" onclick="SidebarController.toggleItemGroup('${UIController.escapeAttr(groupName)}')"
-                  class="w-full px-2.5 py-2 flex items-center justify-between gap-2 hover:bg-slate-100/80 transition-colors cursor-pointer text-left">
-                  <div class="flex items-center gap-2 min-w-0">
-                    <div class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 flex items-center justify-center shrink-0">
-                      ${first.iconHtml}
-                    </div>
+                  class="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-200/60 transition-colors cursor-pointer text-left">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="text-slate-600 flex items-center justify-center shrink-0">${first.iconHtml}</span>
                     <div class="min-w-0">
                       <div class="text-xs font-bold text-slate-800 truncate">${UIController.escapeHtml(groupName)}</div>
                       <div class="text-[10px] text-slate-400 truncate">${UIController.escapeHtml(first.category)}</div>
                     </div>
                   </div>
                   <div class="flex items-center gap-1 shrink-0">
-                    <span class="px-1.5 py-0.5 rounded-md bg-slate-200/80 text-slate-700 text-[10px] font-bold">${items.length}</span>
-                    <span class="material-icons text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}" style="font-size: 16px;">expand_more</span>
+                    <span class="text-[11px] font-semibold text-slate-500">${items.length}</span>
+                    <span class="material-icons icon-base text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}">expand_more</span>
                   </div>
                 </button>
-                ${isExpanded ? `<div class="p-1.5 pt-0 space-y-1.5 border-t border-slate-200/60 bg-white/60">${items.map(it => this.renderEquipmentCard(it, true)).join('')}</div>` : ''}
+                ${isExpanded ? `<div class="px-1.5 pb-1.5 space-y-1">${items.map(it => this.renderEquipmentCard(it, true)).join('')}</div>` : ''}
               </div>
             `);
           }
@@ -2068,14 +2328,14 @@
             ondragstart="CanvasController.handleCatalogDragStart(event, '${UIController.escapeAttr(sourceKey)}')"
             onclick="CanvasController.placeFromCatalogCenter('${UIController.escapeAttr(sourceKey)}')"
             title="拖曳至畫布放置，或點擊直接放置於畫布中央"
-            class="group flex items-center gap-2.5 p-2 rounded-xl border ${isNested ? 'border-slate-100 bg-white' : 'border-slate-200/90 bg-white'} hover:border-slate-400 hover:shadow-xs transition-all cursor-grab active:cursor-grabbing">
-            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+            class="group flex items-center gap-2.5 px-3 py-2 rounded-xl ${isNested ? 'bg-white/90 hover:bg-white' : 'bg-slate-100/80 hover:bg-slate-200/70'} transition-colors cursor-grab active:cursor-grabbing">
+            <span class="text-slate-600 group-hover:text-slate-900 flex items-center justify-center shrink-0 transition-colors">
               ${it.iconHtml}
-            </div>
+            </span>
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-xs font-semibold text-slate-800 truncate">${UIController.escapeHtml(it.alias)}</span>
-                <span class="shrink-0 text-[10px] px-1.5 py-0.2 rounded border ${badgeCls}">${UIController.escapeHtml(it.status)}</span>
+                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded border ${badgeCls}">${UIController.escapeHtml(it.status)}</span>
               </div>
               <div class="text-[10px] text-slate-400 truncate mt-0.5">
                 ${UIController.escapeHtml(it.location)}${it.model ? ' · ' + UIController.escapeHtml(it.model) : ''}
@@ -2094,7 +2354,7 @@
           UIController.showToast('請輸入器材顯示代稱');
           return;
         }
-        const customKey = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
+        const customKey = Utils.uid('custom');
         const itemObj = {
           customKey,
           rowNumber: null,
@@ -2114,15 +2374,12 @@
         document.getElementById('customAliasInput').value = '';
         document.getElementById('customModelInput').value = '';
         CanvasController.placeFromCatalogCenter(customKey);
-        SidebarController.render();
-        LayerController.render();
-        PlanManager.saveToStorage();
       }
     };
 
     /**
      * ============================================================================
-     * LayerController：右側「圖層」分頁（場地區域框、便利貼、連線性質、器材分類）
+     * LayerController：右側「圖層」分頁（分隔線取代容器、勾選框對齊代表色）
      * ============================================================================
      */
     const LayerController = {
@@ -2212,29 +2469,31 @@
 
         body.innerHTML = `
           <!-- 場地與標註 -->
-          <div class="space-y-1.5">
-            <div class="text-[11px] font-bold text-slate-400 px-1">場地與標註</div>
-            <label class="flex items-center justify-between p-2 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer text-xs">
-              <span class="flex items-center gap-2 text-slate-700 font-medium">
-                <input type="checkbox" ${AppState.canvas.showZones ? 'checked' : ''} onchange="LayerController.toggleZones()" class="rounded accent-slate-900">
-                <span class="material-icons text-slate-400" style="font-size: 15px;">crop_free</span>
-                <span>場地區域框</span>
-              </span>
-              <span class="text-[10px] font-mono text-slate-400">${plan.zones.length}</span>
-            </label>
-            <label class="flex items-center justify-between p-2 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer text-xs">
-              <span class="flex items-center gap-2 text-slate-700 font-medium">
-                <input type="checkbox" ${AppState.canvas.showNotes ? 'checked' : ''} onchange="LayerController.toggleNotes()" class="rounded accent-slate-900">
-                <span class="material-icons text-amber-500" style="font-size: 15px;">sticky_note_2</span>
-                <span>討論便利貼</span>
-              </span>
-              <span class="text-[10px] font-mono text-slate-400">${plan.notes.length}</span>
-            </label>
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 px-1 pb-1">場地與標註</div>
+            <div class="divide-y divide-slate-100">
+              <label class="flex items-center justify-between py-2 px-1 hover:bg-slate-50/80 cursor-pointer text-xs">
+                <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                  <input type="checkbox" ${AppState.canvas.showZones ? 'checked' : ''} onchange="LayerController.toggleZones()" style="accent-color: #475569;" class="rounded cursor-pointer">
+                  <span class="material-icons icon-md text-slate-400">crop_free</span>
+                  <span>場地區域框</span>
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">${plan.zones.length}</span>
+              </label>
+              <label class="flex items-center justify-between py-2 px-1 hover:bg-slate-50/80 cursor-pointer text-xs">
+                <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                  <input type="checkbox" ${AppState.canvas.showNotes ? 'checked' : ''} onchange="LayerController.toggleNotes()" style="accent-color: #d97706;" class="rounded cursor-pointer">
+                  <span class="material-icons icon-md text-amber-500">sticky_note_2</span>
+                  <span>討論便利貼</span>
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">${plan.notes.length}</span>
+              </label>
+            </div>
           </div>
 
           <!-- 連線性質 -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between px-1">
+          <div>
+            <div class="flex items-center justify-between px-1 pb-1">
               <span class="text-[11px] font-bold text-slate-400">連線性質</span>
               <div class="flex items-center gap-1.5 text-[10px]">
                 <button type="button" onclick="LayerController.setGroupCables(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
@@ -2242,24 +2501,25 @@
                 <button type="button" onclick="LayerController.setGroupCables(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
               </div>
             </div>
-            ${Object.entries(Config.CABLE_TYPES).map(([key, info]) => {
-              const checked = AppState.canvas.visibleCableTypes.has(key);
-              return `
-                <label class="flex items-center justify-between p-2 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer text-xs">
-                  <span class="flex items-center gap-2 text-slate-700 font-medium">
-                    <input type="checkbox" ${checked ? 'checked' : ''} onchange="LayerController.toggleCableType('${key}')" class="rounded accent-slate-900">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${info.color}"></span>
-                    <span>${info.label}</span>
-                  </span>
-                  <span class="text-[10px] font-mono text-slate-400">${cableCounts[key] || 0}</span>
-                </label>
-              `;
-            }).join('')}
+            <div class="divide-y divide-slate-100">
+              ${Object.entries(Config.CABLE_TYPES).map(([key, info]) => {
+                const checked = AppState.canvas.visibleCableTypes.has(key);
+                return `
+                  <label class="flex items-center justify-between py-2 px-1 hover:bg-slate-50/80 cursor-pointer text-xs">
+                    <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                      <input type="checkbox" ${checked ? 'checked' : ''} onchange="LayerController.toggleCableType('${key}')" style="accent-color: ${info.color};" class="rounded cursor-pointer">
+                      <span>${info.label}</span>
+                    </span>
+                    <span class="text-[10px] font-mono text-slate-400">${cableCounts[key] || 0}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
           </div>
 
           <!-- 器材分類 -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between px-1">
+          <div>
+            <div class="flex items-center justify-between px-1 pb-1">
               <span class="text-[11px] font-bold text-slate-400">器材分類</span>
               <div class="flex items-center gap-1.5 text-[10px]">
                 <button type="button" onclick="LayerController.setGroupCategories(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
@@ -2267,20 +2527,21 @@
                 <button type="button" onclick="LayerController.setGroupCategories(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
               </div>
             </div>
-            ${cats.map(cat => {
-              const visible = !AppState.canvas.hiddenEquipmentCategories.has(cat);
-              const catStyle = Config.CATEGORY_COLORS[cat] || { ring: '#64748b' };
-              return `
-                <label class="flex items-center justify-between p-2 rounded-xl border border-slate-100 hover:bg-slate-50 cursor-pointer text-xs">
-                  <span class="flex items-center gap-2 text-slate-700 font-medium">
-                    <input type="checkbox" ${visible ? 'checked' : ''} onchange="LayerController.toggleCategory('${UIController.escapeAttr(cat)}')" class="rounded accent-slate-900">
-                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${catStyle.ring}"></span>
-                    <span>${UIController.escapeHtml(cat)}</span>
-                  </span>
-                  <span class="text-[10px] font-mono text-slate-400">${catCounts[cat] || 0}</span>
-                </label>
-              `;
-            }).join('')}
+            <div class="divide-y divide-slate-100">
+              ${cats.map(cat => {
+                const visible = !AppState.canvas.hiddenEquipmentCategories.has(cat);
+                const ringColor = Config.CATEGORY_COLORS[cat] || '#64748b';
+                return `
+                  <label class="flex items-center justify-between py-2 px-1 hover:bg-slate-50/80 cursor-pointer text-xs">
+                    <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                      <input type="checkbox" ${visible ? 'checked' : ''} onchange="LayerController.toggleCategory('${UIController.escapeAttr(cat)}')" style="accent-color: ${ringColor};" class="rounded cursor-pointer">
+                      <span>${UIController.escapeHtml(cat)}</span>
+                    </span>
+                    <span class="text-[10px] font-mono text-slate-400">${catCounts[cat] || 0}</span>
+                  </label>
+                `;
+              }).join('')}
+            </div>
           </div>
         `;
       }
@@ -2288,12 +2549,12 @@
 
     /**
      * ============================================================================
-     * CanvasController：無限畫布互動、圓形器材節點、圓周四類型拉線與角度微調
+     * CanvasController：無限畫布互動、圓形器材節點、圓周四類型拉線與就地拖曳更新
      * ============================================================================
      */
     const CanvasController = {
       interaction: {
-        mode: null, // 'pan' | 'dragNode' | 'dragZone' | 'resizeZone' | 'dragNote' | 'connectCable' | 'dragCableEnd'
+        mode: null, // 'touchPan' | 'dragNode' | 'dragZone' | 'resizeZone' | 'dragNote' | 'connectCable' | 'dragCableEnd'
         targetId: null,
         endType: null,
         cableType: 'audio',
@@ -2308,12 +2569,68 @@
         lastTapNodeId: null,
         lastTapTime: 0
       },
-      activePointers: new Map(),
+      touchPointers: new Map(),
       pinchStartDist: 0,
       pinchStartZoom: 1,
+      pinchStartWorldMid: null,
       hoveredNodePortAngle: new Map(),
+      PORT_IDLE_MS: 3000,
+      portActiveUntil: new Map(),
+      portIdleTimers: new Map(),
+      portHoverNodes: new Set(),
+
+      // 判斷節點的圓周拉線觸發鈕是否應顯示
+      isNodePortVisible(nodeId) {
+        if (!nodeId) return false;
+        if (this.portHoverNodes.has(nodeId)) return true;
+        if ((this.portActiveUntil.get(nodeId) || 0) > Date.now()) return true;
+        if (this.interaction.mode === 'dragNode' && this.interaction.targetId === nodeId) return true;
+        if (this.interaction.mode === 'connectCable' && this.interaction.targetId === nodeId) return true;
+        if (AppState.canvas.radialMenuNodeId === nodeId) return true;
+        return false;
+      },
+
+      // 同步單一節點 DOM 的拉線鈕顯示狀態
+      syncNodePortVisibilityDom(nodeId) {
+        const el = document.querySelector(`[data-node-id="${nodeId}"]`);
+        if (el) el.classList.toggle('port-visible', this.isNodePortVisible(nodeId));
+      },
+
+      // 點選／拖曳節點時顯示拉線鈕，並於停止操作 3 秒閒置後自動隱藏
+      touchNodePort(nodeId, hold = false) {
+        if (!nodeId) return;
+        const prevTimer = this.portIdleTimers.get(nodeId);
+        if (prevTimer) {
+          clearTimeout(prevTimer);
+          this.portIdleTimers.delete(nodeId);
+        }
+        if (hold) {
+          this.portActiveUntil.set(nodeId, Infinity);
+        } else {
+          this.portActiveUntil.set(nodeId, Date.now() + this.PORT_IDLE_MS);
+          const timer = setTimeout(() => {
+            this.portIdleTimers.delete(nodeId);
+            if ((this.portActiveUntil.get(nodeId) || 0) <= Date.now()) {
+              this.portActiveUntil.delete(nodeId);
+            }
+            this.syncNodePortVisibilityDom(nodeId);
+          }, this.PORT_IDLE_MS);
+          this.portIdleTimers.set(nodeId, timer);
+        }
+        this.syncNodePortVisibilityDom(nodeId);
+      },
+
+      clearNodePortState(nodeId) {
+        const timer = this.portIdleTimers.get(nodeId);
+        if (timer) clearTimeout(timer);
+        this.portIdleTimers.delete(nodeId);
+        this.portActiveUntil.delete(nodeId);
+        this.portHoverNodes.delete(nodeId);
+      },
 
       init() {
+        this.initCableVisuals();
+
         const vp = document.getElementById('canvasViewport');
         if (!vp) return;
 
@@ -2327,20 +2644,149 @@
           this.placeFromCatalog(sourceKey, pt.x, pt.y);
         });
 
-        // 滾輪縮放
+        // 巧控滑鼠／筆電觸控板滑動平移；按住 Ctrl/Cmd 或觸控板捏合時縮放
         vp.addEventListener('wheel', (e) => {
           e.preventDefault();
-          const delta = e.deltaY < 0 ? 0.08 : -0.08;
-          this.zoomAt(delta, e.clientX, e.clientY);
+          if (e.ctrlKey || e.metaKey) {
+            const zoomFactor = Math.exp(-e.deltaY * 0.008);
+            this.zoomTo(AppState.canvas.zoom * zoomFactor, e.clientX, e.clientY);
+          } else {
+            AppState.canvas.panX -= e.deltaX;
+            AppState.canvas.panY -= e.deltaY;
+            this.applyTransform();
+          }
         }, { passive: false });
 
-        // 畫布背景點擊與中鍵／雙指平移
+        // 阻止 Safari 觸控板原生手勢縮放
+        vp.addEventListener('gesturestart', (e) => e.preventDefault());
+        vp.addEventListener('gesturechange', (e) => e.preventDefault());
+
+        // 捕獲階段追蹤觸控點（確保兩指觸控在物件上也能立即接管平移與縮放）
+        vp.addEventListener('pointerdown', (e) => this.trackTouchPointerDown(e), true);
+        // 畫布背景點擊（區域框／便利貼放置、取消選取）
         vp.addEventListener('pointerdown', (e) => this.handleViewportPointerDown(e));
         window.addEventListener('pointermove', (e) => this.handleWindowPointerMove(e));
         window.addEventListener('pointerup', (e) => this.handleWindowPointerUp(e));
         window.addEventListener('pointercancel', (e) => this.handleWindowPointerUp(e));
 
         this.applyTransform();
+      },
+
+      // 依 Config.CABLE_TYPES 動態生成 SVG 箭頭標記與左下角圖例（Single Source of Truth）
+      initCableVisuals() {
+        const defs = document.getElementById('cablesDefs');
+        if (defs) {
+          defs.innerHTML = Object.entries(Config.CABLE_TYPES).map(([key, info]) => `
+            <marker id="arrow-${key}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="${info.color}" />
+            </marker>
+          `).join('');
+        }
+        const legend = document.getElementById('canvasLegendTypes');
+        if (legend) {
+          legend.innerHTML = Object.entries(Config.CABLE_TYPES).map(([, info]) => {
+            const lineStyle = info.dash
+              ? `border-bottom: 2px dashed ${info.color}; height: 0;`
+              : `background-color: ${info.color}; height: 2px;`;
+            return `<span class="flex items-center gap-1"><span class="w-2.5 inline-block" style="${lineStyle}"></span>${UIController.escapeHtml(info.shortLabel)}</span>`;
+          }).join('');
+        }
+      },
+
+      // 取得連線端點（圓形器材節點或矩形便利貼）的中心與邊界幾何
+      getEndpointGeometry(entity) {
+        if (entity && entity._endpointType === 'note') {
+          if (entity.collapsed) {
+            return { cx: entity.x + 18, cy: entity.y + 18, isRect: true, hw: 18, hh: 18, r: 18 };
+          }
+          const domEl = document.querySelector(`[data-note-id="${entity.id}"]`);
+          const w = domEl?.offsetWidth || 192;
+          const h = domEl?.offsetHeight || 108;
+          return { cx: entity.x + w / 2, cy: entity.y + h / 2, isRect: true, hw: w / 2, hh: h / 2, r: Math.min(w, h) / 2 };
+        }
+        return { cx: entity.x, cy: entity.y, isRect: false, r: Config.NODE_RADIUS };
+      },
+
+      // 依射線角度計算端點外框上的精準錨點座標（圓形取半徑，矩形便利貼取邊框交點）
+      getEndpointAnchor(entity, angle, offsetX = 0, offsetY = 0) {
+        const g = this.getEndpointGeometry(entity);
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        if (g.isRect) {
+          const tx = Math.abs(cos) > 1e-6 ? g.hw / Math.abs(cos) : Infinity;
+          const ty = Math.abs(sin) > 1e-6 ? g.hh / Math.abs(sin) : Infinity;
+          const t = Math.min(tx, ty);
+          return { x: g.cx + offsetX + cos * t, y: g.cy + offsetY + sin * t };
+        }
+        return { x: g.cx + offsetX + cos * g.r, y: g.cy + offsetY + sin * g.r };
+      },
+
+      // 統一過濾目前可見節點、可見端點（含便利貼）、可見連線與計算角度表
+      getVisibleGraph(plan) {
+        const safePlan = plan || PlanManager.getCurrentPlan() || { nodes: [], cables: [], notes: [] };
+        const visibleNodes = safePlan.nodes.filter(n => !AppState.canvas.hiddenEquipmentCategories.has(n.category || '未分類'));
+        const visibleNodeMap = new Map(visibleNodes.map(n => [n.id, n]));
+        const visibleEndpointMap = new Map(visibleNodes.map(n => [n.id, { ...n, _endpointType: 'node' }]));
+        if (AppState.canvas.showNotes && Array.isArray(safePlan.notes)) {
+          safePlan.notes.forEach(nt => {
+            visibleEndpointMap.set(nt.id, { ...nt, _endpointType: 'note' });
+          });
+        }
+        const visibleCables = safePlan.cables.filter(c =>
+          AppState.canvas.visibleCableTypes.has(c.type) &&
+          visibleEndpointMap.has(c.from) &&
+          visibleEndpointMap.has(c.to)
+        );
+        const angleMap = this.computeCableAngleMap(visibleCables, visibleEndpointMap);
+        return { visibleNodes, visibleNodeMap, visibleEndpointMap, visibleCables, angleMap };
+      },
+
+      // 統一訊號線貝茲曲線起點、終點與控制點計算（支援器材節點與便利貼）
+      computeCableGeometry(fromEntity, toEntity, startAngle, endAngle, offsetX = 0, offsetY = 0) {
+        const start = this.getEndpointAnchor(fromEntity, startAngle, offsetX, offsetY);
+        const end = this.getEndpointAnchor(toEntity, endAngle, offsetX, offsetY);
+        const dist = Math.hypot(end.x - start.x, end.y - start.y);
+        const ctrl = Math.min(110, Math.max(36, dist * 0.32));
+        const c1x = start.x + Math.cos(startAngle) * ctrl;
+        const c1y = start.y + Math.sin(startAngle) * ctrl;
+        const c2x = end.x + Math.cos(endAngle) * ctrl;
+        const c2y = end.y + Math.sin(endAngle) * ctrl;
+        return {
+          sx: start.x, sy: start.y,
+          ex: end.x, ey: end.y,
+          c1x, c1y, c2x, c2y,
+          d: `M ${start.x} ${start.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${end.x} ${end.y}`
+        };
+      },
+
+      // 拖曳單一節點、便利貼或連線端點時，僅就地更新相關 SVG 路徑屬性（避免全量重建 innerHTML）
+      updateSingleCableDom(cableId, graph = null) {
+        const g = document.querySelector(`[data-cable-id="${cableId}"]`);
+        if (!g) return;
+        const { visibleEndpointMap, visibleCables, angleMap } = graph || this.getVisibleGraph();
+        const cable = visibleCables.find(c => c.id === cableId);
+        if (!cable) return;
+        const fromEntity = visibleEndpointMap.get(cable.from);
+        const toEntity = visibleEndpointMap.get(cable.to);
+        if (!fromEntity || !toEntity) return;
+
+        const { startAngle, endAngle } = angleMap.get(cable.id) || { startAngle: 0, endAngle: Math.PI };
+        const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromEntity, toEntity, startAngle, endAngle);
+
+        g.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
+        const startHandle = g.querySelector('[data-cable-handle="start"]');
+        if (startHandle) { startHandle.setAttribute('cx', sx); startHandle.setAttribute('cy', sy); }
+        const endHandle = g.querySelector('[data-cable-handle="end"]');
+        if (endHandle) { endHandle.setAttribute('cx', ex); endHandle.setAttribute('cy', ey); }
+      },
+
+      updateConnectedCablesDom(entityId) {
+        const graph = this.getVisibleGraph();
+        graph.visibleCables.forEach(c => {
+          if (c.from === entityId || c.to === entityId) {
+            this.updateSingleCableDom(c.id, graph);
+          }
+        });
       },
 
       screenToWorld(clientX, clientY) {
@@ -2364,14 +2810,14 @@
       zoomBy(delta) {
         const vp = document.getElementById('canvasViewport');
         const rect = vp.getBoundingClientRect();
-        this.zoomAt(delta, rect.left + rect.width / 2, rect.top + rect.height / 2);
+        this.zoomTo(AppState.canvas.zoom + delta, rect.left + rect.width / 2, rect.top + rect.height / 2);
       },
 
-      zoomAt(delta, clientX, clientY) {
+      zoomTo(targetZoom, clientX, clientY) {
         const vp = document.getElementById('canvasViewport');
         const rect = vp.getBoundingClientRect();
         const oldZoom = AppState.canvas.zoom;
-        const newZoom = Math.min(2.2, Math.max(0.35, Number((oldZoom + delta).toFixed(2))));
+        const newZoom = Math.min(2.2, Math.max(0.35, Number(targetZoom.toFixed(3))));
         if (newZoom === oldZoom) return;
         const mx = clientX - rect.left;
         const my = clientY - rect.top;
@@ -2390,13 +2836,16 @@
 
       setTool(tool) {
         AppState.canvas.activeTool = tool;
+        const baseCls = 'w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer';
         ['select', 'zone', 'note'].forEach(t => {
           const btn = document.getElementById(`toolBtn_${t}`);
           if (!btn) return;
           const active = t === tool;
-          btn.className = active
-            ? 'w-full flex items-start gap-3 p-3 rounded-xl border border-slate-900 bg-slate-900 text-white text-left transition-all cursor-pointer'
-            : 'w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 text-slate-800 text-left transition-all cursor-pointer';
+          btn.className = `${baseCls} ${
+            active
+              ? 'border-slate-900 bg-slate-900 text-white'
+              : 'border-slate-200 bg-white hover:border-slate-400 text-slate-800'
+          }`;
         });
 
         const banner = document.getElementById('activeToolBanner');
@@ -2445,14 +2894,13 @@
         const item = DataService.getAllCatalogItems().find(it => DataService.getSourceKey(it) === sourceKey);
         if (!item) return;
 
-        // 若所屬分類圖層關閉，自動開啟避免消失
         const cat = item.category || '未分類';
         if (AppState.canvas.hiddenEquipmentCategories.has(cat)) {
           AppState.canvas.hiddenEquipmentCategories.delete(cat);
         }
 
         const node = {
-          id: `node_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          id: Utils.uid('node'),
           sourceKey,
           alias: item.alias,
           item: item.item,
@@ -2469,10 +2917,8 @@
         plan.nodes.push(node);
         AppState.canvas.selectedEntity = { type: 'node', id: node.id };
         AppState.canvas.radialMenuNodeId = null;
-        this.renderAll();
-        SidebarController.render();
-        LayerController.render();
-        PlanManager.saveToStorage();
+        this.touchNodePort(node.id, false);
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
       },
 
       returnNodeToCatalog(nodeId, event) {
@@ -2493,54 +2939,71 @@
         if (AppState.canvas.radialMenuNodeId === nodeId) {
           AppState.canvas.radialMenuNodeId = null;
         }
-        this.renderAll();
-        SidebarController.render();
-        LayerController.render();
-        PlanManager.saveToStorage();
+        this.clearNodePortState(nodeId);
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
         UIController.showToast(`已歸還器材：${node.alias}`);
       },
 
-      handleViewportPointerDown(e) {
-        this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      // 觸控螢幕雙指追蹤：第二根手指落下時自動接管並還原誤觸的單指物件拖移
+      trackTouchPointerDown(e) {
+        if (e.pointerType !== 'touch') return;
+        this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-        // 雙指觸控平移／縮放
-        if (this.activePointers.size === 2) {
-          const pts = Array.from(this.activePointers.values());
+        if (this.touchPointers.size >= 2) {
+          const plan = PlanManager.getCurrentPlan();
+          if (plan) {
+            if (this.interaction.mode === 'dragNode') {
+              const node = plan.nodes.find(n => n.id === this.interaction.targetId);
+              if (node) { node.x = this.interaction.origX; node.y = this.interaction.origY; }
+              const overlay = document.getElementById('sidebarReturnOverlay');
+              if (overlay) overlay.classList.add('hidden');
+              this.touchNodePort(this.interaction.targetId, false);
+              this.renderAll();
+            } else if (this.interaction.mode === 'dragZone' || this.interaction.mode === 'resizeZone') {
+              const zone = plan.zones.find(z => z.id === this.interaction.targetId);
+              if (zone) {
+                zone.x = this.interaction.origX; zone.y = this.interaction.origY;
+                zone.w = this.interaction.origW; zone.h = this.interaction.origH;
+              }
+              this.renderZones();
+            } else if (this.interaction.mode === 'dragNote') {
+              const note = plan.notes.find(n => n.id === this.interaction.targetId);
+              if (note) { note.x = this.interaction.origX; note.y = this.interaction.origY; }
+              this.renderNotes();
+            } else if (this.interaction.mode === 'connectCable') {
+              this.cancelCableConnect();
+            }
+          }
+
+          const pts = Array.from(this.touchPointers.values());
+          const midX = (pts[0].x + pts[1].x) / 2;
+          const midY = (pts[0].y + pts[1].y) / 2;
           this.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
           this.pinchStartZoom = AppState.canvas.zoom;
-          this.interaction.mode = 'pan';
-          this.interaction.startX = (pts[0].x + pts[1].x) / 2;
-          this.interaction.startY = (pts[0].y + pts[1].y) / 2;
-          this.interaction.origX = AppState.canvas.panX;
-          this.interaction.origY = AppState.canvas.panY;
-          return;
-        }
+          this.pinchStartWorldMid = this.screenToWorld(midX, midY);
 
-        // 滑鼠中鍵平移
-        if (e.button === 1) {
-          e.preventDefault();
-          this.interaction.mode = 'pan';
-          this.interaction.startX = e.clientX;
-          this.interaction.startY = e.clientY;
-          this.interaction.origX = AppState.canvas.panX;
-          this.interaction.origY = AppState.canvas.panY;
-          return;
+          this.interaction.mode = 'touchPan';
+          this.interaction.targetId = null;
+          e.stopPropagation();
         }
+      },
 
-        // 若正在拉線模式下點擊空白處 -> 取消拉線
+      handleViewportPointerDown(e) {
+        if (this.touchPointers.size >= 2) return;
+
+        // 滑鼠按鍵專用於拖放物件，不觸發畫布平移
         if (this.interaction.mode === 'connectCable') {
           this.cancelCableConnect();
           return;
         }
 
-        // 點擊空白處
         if (e.target.id === 'canvasViewport' || e.target.id === 'canvasWorld') {
           const plan = PlanManager.getCurrentPlan();
           if (AppState.canvas.activeTool === 'zone' && plan && !plan.isLocked) {
             const pt = this.screenToWorld(e.clientX, e.clientY);
             AppState.canvas.showZones = true;
             const zone = {
-              id: `zone_${Date.now()}`,
+              id: Utils.uid('zone'),
               label: '場地區域（點擊編輯）',
               x: Math.round(pt.x - 130),
               y: Math.round(pt.y - 85),
@@ -2550,42 +3013,40 @@
             plan.zones.push(zone);
             AppState.canvas.selectedEntity = { type: 'zone', id: zone.id };
             this.setTool('select');
-            this.renderAll();
-            LayerController.render();
-            PlanManager.saveToStorage();
+            PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
             return;
           }
           if (AppState.canvas.activeTool === 'note' && plan && !plan.isLocked) {
             const pt = this.screenToWorld(e.clientX, e.clientY);
             AppState.canvas.showNotes = true;
             const note = {
-              id: `note_${Date.now()}`,
-              text: '在此輸入走線備註或討論事項...',
-              x: Math.round(pt.x - 90),
-              y: Math.round(pt.y - 45)
+              id: Utils.uid('note'),
+              title: '討論便利貼',
+              text: '',
+              collapsed: false,
+              x: Math.round(pt.x - 96),
+              y: Math.round(pt.y - 48)
             };
             plan.notes.push(note);
             AppState.canvas.selectedEntity = { type: 'note', id: note.id };
             this.setTool('select');
-            this.renderAll();
-            LayerController.render();
-            PlanManager.saveToStorage();
+            PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
             return;
           }
 
-          // 取消選取與關閉屬性面板／放射選單
+          const prevRadialId = AppState.canvas.radialMenuNodeId;
           AppState.canvas.selectedEntity = null;
           AppState.canvas.radialMenuNodeId = null;
+          if (prevRadialId) this.touchNodePort(prevRadialId, false);
           InspectorController.close();
           this.renderAll();
         }
       },
 
       startNodeDrag(e, nodeId) {
-        if (e.button === 1) return;
+        if (this.touchPointers.size >= 2) return;
         e.stopPropagation();
 
-        // 若正處於拉線模式 -> 完成連線至此節點
         if (this.interaction.mode === 'connectCable') {
           this.finishCableConnect(nodeId);
           return;
@@ -2595,14 +3056,16 @@
         const node = plan?.nodes.find(n => n.id === nodeId);
         if (!node) return;
 
-        // 偵測連按兩下（支援滑鼠與觸控）
         const now = Date.now();
         const isDoubleTap = this.interaction.lastTapNodeId === nodeId && (now - this.interaction.lastTapTime) < 340;
         this.interaction.lastTapNodeId = nodeId;
         this.interaction.lastTapTime = now;
 
+        const prevRadialId = AppState.canvas.radialMenuNodeId;
         AppState.canvas.selectedEntity = { type: 'node', id: nodeId };
         AppState.canvas.radialMenuNodeId = null;
+        if (prevRadialId && prevRadialId !== nodeId) this.touchNodePort(prevRadialId, false);
+        this.touchNodePort(nodeId, true);
 
         if (isDoubleTap || InspectorController.isOpen()) {
           InspectorController.open('node', nodeId);
@@ -2628,14 +3091,21 @@
           UIController.showToast('此方案已鎖定定案');
           return;
         }
-        AppState.canvas.radialMenuNodeId = AppState.canvas.radialMenuNodeId === nodeId ? null : nodeId;
+        const prevRadialId = AppState.canvas.radialMenuNodeId;
+        const nextRadialId = prevRadialId === nodeId ? null : nodeId;
+        AppState.canvas.radialMenuNodeId = nextRadialId;
+        if (prevRadialId && prevRadialId !== nextRadialId) {
+          this.touchNodePort(prevRadialId, false);
+        }
+        if (nextRadialId) {
+          this.touchNodePort(nextRadialId, true);
+        }
         this.renderRadialMenu();
       },
 
       startCableFromRadial(e, nodeId, cableType) {
         e.stopPropagation();
         AppState.canvas.radialMenuNodeId = null;
-        AppState.canvas.activeCableType = cableType;
         this.interaction.mode = 'connectCable';
         this.interaction.targetId = nodeId;
         this.interaction.cableType = cableType;
@@ -2681,11 +3151,10 @@
         const plan = PlanManager.getCurrentPlan();
         if (!plan || plan.isLocked) return;
 
-        // 自動開啟該連線類型圖層
         AppState.canvas.visibleCableTypes.add(cableType);
 
         const cable = {
-          id: `cable_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          id: Utils.uid('cable'),
           from: fromId,
           to: targetNodeId,
           type: cableType,
@@ -2695,15 +3164,15 @@
         };
         plan.cables.push(cable);
         AppState.canvas.selectedEntity = { type: 'cable', id: cable.id };
-        this.renderAll();
-        LayerController.render();
-        PlanManager.saveToStorage();
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
         UIController.showToast(`已建立${Config.CABLE_TYPES[cableType].label}`);
       },
 
       cancelCableConnect() {
+        const fromId = this.interaction.targetId;
         this.interaction.mode = null;
         this.interaction.targetId = null;
+        if (fromId) this.touchNodePort(fromId, false);
         const tempPath = document.getElementById('tempCablePath');
         if (tempPath) {
           tempPath.classList.add('hidden');
@@ -2712,6 +3181,7 @@
       },
 
       startCableEndDrag(e, cableId, endType) {
+        if (this.touchPointers.size >= 2) return;
         e.stopPropagation();
         const plan = PlanManager.getCurrentPlan();
         if (plan?.isLocked) return;
@@ -2721,7 +3191,7 @@
       },
 
       startZoneDrag(e, zoneId, isResize = false) {
-        if (e.button === 1) return;
+        if (this.touchPointers.size >= 2) return;
         e.stopPropagation();
         const plan = PlanManager.getCurrentPlan();
         const zone = plan?.zones.find(z => z.id === zoneId);
@@ -2740,7 +3210,15 @@
       },
 
       startNoteDrag(e, noteId) {
-        if (e.button === 1 || e.target.tagName === 'TEXTAREA') return;
+        if (this.touchPointers.size >= 2) return;
+        // 拉線模式下點擊便利貼直接完成連線，不進入拖曳或展開
+        if (this.interaction.mode === 'connectCable') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.finishCableConnect(noteId);
+          return;
+        }
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
         e.stopPropagation();
         const plan = PlanManager.getCurrentPlan();
         const note = plan?.notes.find(n => n.id === noteId);
@@ -2752,38 +3230,47 @@
         this.interaction.startY = e.clientY;
         this.interaction.origX = note.x;
         this.interaction.origY = note.y;
-        this.renderNotes();
+        this.interaction.moved = false;
+      },
+
+      // 便利貼內標題／內容輸入框按下時：若正處於拉線模式則直接完成連線
+      handleNoteInputPointerDown(e, noteId) {
+        if (this.interaction.mode === 'connectCable') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.finishCableConnect(noteId);
+          return;
+        }
+        e.stopPropagation();
       },
 
       handleWindowPointerMove(e) {
-        if (this.activePointers.has(e.pointerId)) {
-          this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (e.pointerType === 'touch' && this.touchPointers.has(e.pointerId)) {
+          this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
         }
 
-        // 雙指平移 + 縮放
-        if (this.activePointers.size === 2 && this.interaction.mode === 'pan') {
-          const pts = Array.from(this.activePointers.values());
+        // 觸控螢幕雙指平移與捏合縮放
+        if (this.touchPointers.size >= 2 && this.interaction.mode === 'touchPan') {
+          const pts = Array.from(this.touchPointers.values());
+          const vp = document.getElementById('canvasViewport');
+          const rect = vp.getBoundingClientRect();
           const midX = (pts[0].x + pts[1].x) / 2;
           const midY = (pts[0].y + pts[1].y) / 2;
-          AppState.canvas.panX = this.interaction.origX + (midX - this.interaction.startX);
-          AppState.canvas.panY = this.interaction.origY + (midY - this.interaction.startY);
           const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+
           if (this.pinchStartDist > 0) {
-            AppState.canvas.zoom = Math.min(2.2, Math.max(0.35, Number((this.pinchStartZoom * (dist / this.pinchStartDist)).toFixed(2))));
+            AppState.canvas.zoom = Math.min(2.2, Math.max(0.35, Number((this.pinchStartZoom * (dist / this.pinchStartDist)).toFixed(3))));
+          }
+          if (this.pinchStartWorldMid) {
+            AppState.canvas.panX = (midX - rect.left) - this.pinchStartWorldMid.x * AppState.canvas.zoom;
+            AppState.canvas.panY = (midY - rect.top) - this.pinchStartWorldMid.y * AppState.canvas.zoom;
           }
           this.applyTransform();
           return;
         }
 
         const mode = this.interaction.mode;
-        if (!mode) return;
-
-        if (mode === 'pan') {
-          AppState.canvas.panX = this.interaction.origX + (e.clientX - this.interaction.startX);
-          AppState.canvas.panY = this.interaction.origY + (e.clientY - this.interaction.startY);
-          this.applyTransform();
-          return;
-        }
+        if (!mode || mode === 'touchPan') return;
 
         const plan = PlanManager.getCurrentPlan();
         if (!plan) return;
@@ -2797,10 +3284,13 @@
           if (node) {
             node.x = Math.round(this.interaction.origX + dx);
             node.y = Math.round(this.interaction.origY + dy);
-            this.renderNodes();
-            this.renderCables();
+            const nodeEl = document.querySelector(`[data-node-id="${node.id}"]`);
+            if (nodeEl) {
+              nodeEl.style.left = `${node.x - Config.NODE_RADIUS}px`;
+              nodeEl.style.top = `${node.y - Config.NODE_RADIUS}px`;
+            }
+            this.updateConnectedCablesDom(node.id);
           }
-          // 偵測是否拖回右側邊欄準備歸還
           const sidebar = document.getElementById('equipmentSidebar');
           const overlay = document.getElementById('sidebarReturnOverlay');
           if (sidebar && AppState.sidebarVisible) {
@@ -2815,22 +3305,28 @@
         } else if (mode === 'dragCableEnd') {
           const cable = plan.cables.find(c => c.id === this.interaction.targetId);
           if (!cable) return;
-          const nodeId = this.interaction.endType === 'start' ? cable.from : cable.to;
-          const node = plan.nodes.find(n => n.id === nodeId);
-          if (!node) return;
+          const targetId = this.interaction.endType === 'start' ? cable.from : cable.to;
+          const node = plan.nodes.find(n => n.id === targetId);
+          const note = !node ? plan.notes.find(n => n.id === targetId) : null;
+          const entity = node ? { ...node, _endpointType: 'node' } : (note ? { ...note, _endpointType: 'note' } : null);
+          if (!entity) return;
+          const g = this.getEndpointGeometry(entity);
           const pt = this.screenToWorld(e.clientX, e.clientY);
-          const angle = Math.atan2(pt.y - node.y, pt.x - node.x);
+          const angle = Math.atan2(pt.y - g.cy, pt.x - g.cx);
           if (this.interaction.endType === 'start') cable.startAngle = angle;
           else cable.endAngle = angle;
-          this.renderCables();
-          this.renderNodes();
+          this.updateSingleCableDom(cable.id);
         } else if (mode === 'dragZone') {
           if (plan.isLocked) return;
           const zone = plan.zones.find(z => z.id === this.interaction.targetId);
           if (zone) {
             zone.x = Math.round(this.interaction.origX + (e.clientX - this.interaction.startX) / AppState.canvas.zoom);
             zone.y = Math.round(this.interaction.origY + (e.clientY - this.interaction.startY) / AppState.canvas.zoom);
-            this.renderZones();
+            const zoneEl = document.querySelector(`[data-zone-id="${zone.id}"]`);
+            if (zoneEl) {
+              zoneEl.style.left = `${zone.x}px`;
+              zoneEl.style.top = `${zone.y}px`;
+            }
           }
         } else if (mode === 'resizeZone') {
           if (plan.isLocked) return;
@@ -2838,57 +3334,86 @@
           if (zone) {
             zone.w = Math.max(120, Math.round(this.interaction.origW + (e.clientX - this.interaction.startX) / AppState.canvas.zoom));
             zone.h = Math.max(90, Math.round(this.interaction.origH + (e.clientY - this.interaction.startY) / AppState.canvas.zoom));
-            this.renderZones();
+            const zoneEl = document.querySelector(`[data-zone-id="${zone.id}"]`);
+            if (zoneEl) {
+              zoneEl.style.width = `${zone.w}px`;
+              zoneEl.style.height = `${zone.h}px`;
+            }
           }
         } else if (mode === 'dragNote') {
           if (plan.isLocked) return;
+          const dx = (e.clientX - this.interaction.startX) / AppState.canvas.zoom;
+          const dy = (e.clientY - this.interaction.startY) / AppState.canvas.zoom;
+          if (Math.hypot(dx, dy) > 3) this.interaction.moved = true;
           const note = plan.notes.find(n => n.id === this.interaction.targetId);
           if (note) {
-            note.x = Math.round(this.interaction.origX + (e.clientX - this.interaction.startX) / AppState.canvas.zoom);
-            note.y = Math.round(this.interaction.origY + (e.clientY - this.interaction.startY) / AppState.canvas.zoom);
-            this.renderNotes();
+            note.x = Math.round(this.interaction.origX + dx);
+            note.y = Math.round(this.interaction.origY + dy);
+            const noteEl = document.querySelector(`[data-note-id="${note.id}"]`);
+            if (noteEl) {
+              noteEl.style.left = `${note.x}px`;
+              noteEl.style.top = `${note.y}px`;
+            }
+            this.updateConnectedCablesDom(note.id);
           }
         }
       },
 
       handleWindowPointerUp(e) {
-        this.activePointers.delete(e.pointerId);
+        if (e.pointerType === 'touch') {
+          this.touchPointers.delete(e.pointerId);
+        }
+
         const mode = this.interaction.mode;
         if (!mode) return;
 
+        if (mode === 'touchPan') {
+          if (this.touchPointers.size === 0) {
+            this.interaction.mode = null;
+            this.pinchStartWorldMid = null;
+          }
+          return;
+        }
+
         if (mode === 'connectCable') {
-          // 若放開位置正好落在另一個節點上，直接完成拖曳連線
           const el = document.elementFromPoint(e.clientX, e.clientY);
-          const targetNodeEl = el?.closest?.('[data-node-id]');
-          const targetNodeId = targetNodeEl?.getAttribute('data-node-id');
-          if (targetNodeId && targetNodeId !== this.interaction.targetId) {
-            this.finishCableConnect(targetNodeId);
+          const targetEl = el?.closest?.('[data-node-id], [data-note-id]');
+          const targetId = targetEl?.getAttribute('data-node-id') || targetEl?.getAttribute('data-note-id');
+          if (targetId && targetId !== this.interaction.targetId) {
+            this.finishCableConnect(targetId);
           }
           return;
         }
 
         if (mode === 'dragNode') {
+          const id = this.interaction.targetId;
           const overlay = document.getElementById('sidebarReturnOverlay');
           if (overlay) overlay.classList.add('hidden');
           if (this.interaction.overSidebar) {
-            const id = this.interaction.targetId;
             this.interaction.mode = null;
             this.interaction.overSidebar = false;
             this.returnNodeToCatalog(id);
             return;
           }
+          if (id) this.touchNodePort(id, false);
           if (this.interaction.moved) PlanManager.saveToStorage();
-        } else if (mode === 'dragCableEnd' || mode === 'dragZone' || mode === 'resizeZone' || mode === 'dragNote') {
+        } else if (mode === 'dragNote') {
+          const plan = PlanManager.getCurrentPlan();
+          const note = plan?.notes.find(n => n.id === this.interaction.targetId);
+          if (note && note.collapsed && !this.interaction.moved) {
+            this.toggleNoteCollapse(note.id);
+          } else if (this.interaction.moved) {
+            PlanManager.saveToStorage();
+          }
+        } else if (mode === 'dragCableEnd' || mode === 'dragZone' || mode === 'resizeZone') {
           PlanManager.saveToStorage();
         }
 
         this.interaction.mode = null;
         this.interaction.targetId = null;
       },
-
-      computeCableAngleMap(cables, nodes) {
+      computeCableAngleMap(cables, endpointMap) {
         const map = new Map();
-        const nodeMap = new Map(nodes.map(n => [n.id, n]));
         const pairGroups = new Map();
 
         cables.forEach(c => {
@@ -2898,11 +3423,13 @@
         });
 
         cables.forEach(c => {
-          const a = nodeMap.get(c.from);
-          const b = nodeMap.get(c.to);
+          const a = endpointMap.get(c.from);
+          const b = endpointMap.get(c.to);
           if (!a || !b) return;
-          const baseStart = Math.atan2(b.y - a.y, b.x - a.x);
-          const baseEnd = Math.atan2(a.y - b.y, a.x - b.x);
+          const ga = this.getEndpointGeometry(a);
+          const gb = this.getEndpointGeometry(b);
+          const baseStart = Math.atan2(gb.cy - ga.cy, gb.cx - ga.cx);
+          const baseEnd = Math.atan2(ga.cy - gb.cy, ga.cx - gb.cx);
           const key = c.from < c.to ? `${c.from}__${c.to}` : `${c.to}__${c.from}`;
           const group = pairGroups.get(key) || [c];
           const idx = group.indexOf(c);
@@ -2925,7 +3452,7 @@
         if (outgoing && angleMap.has(outgoing.id)) {
           return angleMap.get(outgoing.id).startAngle;
         }
-        return 0; // 預設在圓周右側 3 點鐘方向
+        return 0;
       },
 
       updateNodePortPositionDom(nodeId, angle) {
@@ -2942,17 +3469,39 @@
         const node = plan?.nodes.find(n => n.id === nodeId);
         if (!node) return;
         const pt = this.screenToWorld(e.clientX, e.clientY);
-        const angle = Math.atan2(pt.y - node.y, pt.x - node.x);
+        const dx = pt.x - node.x;
+        const dy = pt.y - node.y;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
         this.hoveredNodePortAngle.set(nodeId, angle);
         this.updateNodePortPositionDom(nodeId, angle);
+
+        // 滑鼠懸停在節點圓周區域（外圈或拉線鈕本身）時顯示拉線觸發鈕
+        const onCircumference = dist >= Config.NODE_RADIUS * 0.45 || Boolean(e.target.closest?.('.port-dot'));
+        if (onCircumference) {
+          if (!this.portHoverNodes.has(nodeId)) {
+            this.portHoverNodes.add(nodeId);
+            this.syncNodePortVisibilityDom(nodeId);
+          }
+        } else if (this.portHoverNodes.has(nodeId)) {
+          this.portHoverNodes.delete(nodeId);
+          this.syncNodePortVisibilityDom(nodeId);
+        }
+      },
+
+      handleNodeMouseLeave(nodeId) {
+        if (this.portHoverNodes.delete(nodeId)) {
+          this.syncNodePortVisibilityDom(nodeId);
+        }
       },
 
       renderAll() {
+        const graph = this.getVisibleGraph();
         this.renderZones();
-        this.renderCables();
-        this.renderNodes();
+        this.renderCables(graph);
+        this.renderNodes(graph);
         this.renderNotes();
-        this.renderRadialMenu();
+        this.renderRadialMenu(graph);
       },
 
       renderZones() {
@@ -2966,7 +3515,7 @@
         layer.innerHTML = plan.zones.map(z => {
           const isSel = AppState.canvas.selectedEntity?.type === 'zone' && AppState.canvas.selectedEntity?.id === z.id;
           return `
-            <div style="left:${z.x}px; top:${z.y}px; width:${z.w}px; height:${z.h}px;"
+            <div data-zone-id="${z.id}" style="left:${z.x}px; top:${z.y}px; width:${z.w}px; height:${z.h}px;"
               onpointerdown="CanvasController.startZoneDrag(event, '${z.id}', false)"
               ondblclick="InspectorController.open('zone', '${z.id}')"
               class="pointer-events-auto absolute rounded-2xl border-2 border-dashed ${isSel ? 'border-slate-700 bg-slate-200/40' : 'border-slate-300 bg-slate-100/50'} transition-colors cursor-move group">
@@ -2974,13 +3523,13 @@
                 <span class="text-xs font-bold text-slate-600 truncate">${UIController.escapeHtml(z.label)}</span>
                 <button type="button" onclick="event.stopPropagation(); CanvasController.deleteZone('${z.id}')" title="移除區域框"
                   class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center cursor-pointer transition-opacity">
-                  <span class="material-icons" style="font-size: 13px;">close</span>
+                  <span class="material-icons icon-xs">close</span>
                 </button>
               </div>
               <div onpointerdown="CanvasController.startZoneDrag(event, '${z.id}', true)"
                 title="拖曳調整大小"
                 class="absolute bottom-1 right-1 w-4 h-4 rounded-sm cursor-nwse-resize flex items-center justify-center text-slate-400 hover:text-slate-700">
-                <span class="material-icons" style="font-size: 13px;">south_east</span>
+                <span class="material-icons icon-xs">south_east</span>
               </div>
             </div>
           `;
@@ -2997,46 +3546,26 @@
         PlanManager.saveToStorage();
       },
 
-      renderCables() {
+      renderCables(graph = null) {
         const group = document.getElementById('cablesGroup');
         const plan = PlanManager.getCurrentPlan();
         if (!group || !plan) return;
 
-        const visibleNodes = plan.nodes.filter(n => !AppState.canvas.hiddenEquipmentCategories.has(n.category || '未分類'));
-        const visibleNodeMap = new Map(visibleNodes.map(n => [n.id, n]));
-        const visibleCables = plan.cables.filter(c =>
-          AppState.canvas.visibleCableTypes.has(c.type) &&
-          visibleNodeMap.has(c.from) &&
-          visibleNodeMap.has(c.to)
-        );
-
-        const angleMap = this.computeCableAngleMap(visibleCables, visibleNodes);
-        const R = Config.NODE_RADIUS;
+        const { visibleEndpointMap, visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
 
         group.innerHTML = visibleCables.map(c => {
-          const fromNode = visibleNodeMap.get(c.from);
-          const toNode = visibleNodeMap.get(c.to);
-          if (!fromNode || !toNode) return '';
+          const fromEntity = visibleEndpointMap.get(c.from);
+          const toEntity = visibleEndpointMap.get(c.to);
+          if (!fromEntity || !toEntity) return '';
 
           const { startAngle, endAngle } = angleMap.get(c.id) || { startAngle: 0, endAngle: Math.PI };
-          const sx = fromNode.x + Math.cos(startAngle) * R;
-          const sy = fromNode.y + Math.sin(startAngle) * R;
-          const ex = toNode.x + Math.cos(endAngle) * R;
-          const ey = toNode.y + Math.sin(endAngle) * R;
-
-          const dist = Math.hypot(ex - sx, ey - sy);
-          const ctrl = Math.min(110, Math.max(36, dist * 0.32));
-          const c1x = sx + Math.cos(startAngle) * ctrl;
-          const c1y = sy + Math.sin(startAngle) * ctrl;
-          const c2x = ex + Math.cos(endAngle) * ctrl;
-          const c2y = ey + Math.sin(endAngle) * ctrl;
-          const d = `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${ex} ${ey}`;
+          const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromEntity, toEntity, startAngle, endAngle);
 
           const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
           const isSelected = AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === c.id;
 
           return `
-            <g class="pointer-events-auto cursor-pointer" onclick="event.stopPropagation(); CanvasController.selectCable('${c.id}')">
+            <g data-cable-id="${c.id}" class="pointer-events-auto cursor-pointer" onclick="event.stopPropagation(); CanvasController.selectCable('${c.id}')">
               <path d="${d}" fill="none" stroke="transparent" stroke-width="14" />
               <path d="${d}" fill="none"
                 stroke="${style.color}"
@@ -3045,9 +3574,9 @@
                 marker-end="${style.marker}"
                 class="${style.animated ? 'cable-animated' : ''}" />
               ${isSelected ? `
-                <circle cx="${sx}" cy="${sy}" r="6" fill="#ffffff" stroke="${style.color}" stroke-width="2.5"
+                <circle data-cable-handle="start" cx="${sx}" cy="${sy}" r="6" fill="#ffffff" stroke="${style.color}" stroke-width="2.5"
                   class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event, '${c.id}', 'start')" />
-                <circle cx="${ex}" cy="${ey}" r="6" fill="#ffffff" stroke="${style.color}" stroke-width="2.5"
+                <circle data-cable-handle="end" cx="${ex}" cy="${ey}" r="6" fill="#ffffff" stroke="${style.color}" stroke-width="2.5"
                   class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event, '${c.id}', 'end')" />
               ` : ''}
             </g>
@@ -3063,24 +3592,17 @@
         this.renderRadialMenu();
       },
 
-      renderNodes() {
+      renderNodes(graph = null) {
         const layer = document.getElementById('nodesLayer');
         const plan = PlanManager.getCurrentPlan();
         if (!layer || !plan) return;
 
-        const visibleNodes = plan.nodes.filter(n => !AppState.canvas.hiddenEquipmentCategories.has(n.category || '未分類'));
-        const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
-        const visibleCables = plan.cables.filter(c =>
-          AppState.canvas.visibleCableTypes.has(c.type) &&
-          visibleNodeIds.has(c.from) &&
-          visibleNodeIds.has(c.to)
-        );
-        const angleMap = this.computeCableAngleMap(visibleCables, visibleNodes);
+        const { visibleNodes, visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
         const R = Config.NODE_RADIUS;
 
         layer.innerHTML = visibleNodes.map(n => {
           const isSel = AppState.canvas.selectedEntity?.type === 'node' && AppState.canvas.selectedEntity?.id === n.id;
-          const catStyle = Config.CATEGORY_COLORS[n.category] || { ring: '#334155', bg: '#f8fafc', text: '#0f172a' };
+          const ringColor = Config.CATEGORY_COLORS[n.category] || '#334155';
           const portAngle = this.getDefaultPortAngleForNode(n.id, visibleCables, angleMap);
           const px = R + Math.cos(portAngle) * R;
           const py = R + Math.sin(portAngle) * R;
@@ -3090,15 +3612,18 @@
               style="left:${n.x - R}px; top:${n.y - R}px; width:${R * 2}px; height:${R * 2}px;"
               onpointerdown="CanvasController.startNodeDrag(event, '${n.id}')"
               onmousemove="CanvasController.handleNodeMouseMove(event, '${n.id}')"
-              class="canvas-node pointer-events-auto absolute rounded-full bg-white flex flex-col items-center justify-center cursor-grab active:cursor-grabbing shadow-sm ${isSel ? 'node-selected' : ''}"
+              onmouseleave="CanvasController.handleNodeMouseLeave('${n.id}')"
+              class="canvas-node pointer-events-auto absolute rounded-full bg-white flex flex-col items-center justify-center cursor-grab active:cursor-grabbing shadow-sm ${isSel ? 'node-selected' : ''} ${this.isNodePortVisible(n.id) ? 'port-visible' : ''}"
               title="${UIController.escapeHtml(n.alias)}（連按兩下檢視屬性）">
-              <div class="w-full h-full rounded-full flex items-center justify-center" style="border: 2.5px solid ${catStyle.ring}; background:${catStyle.bg}; color:${catStyle.text};">
-                <div class="scale-110">${n.iconHtml}</div>
-              </div>
-
-              <!-- 節點下方精簡名稱 -->
-              <div class="absolute top-full mt-1 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md bg-white/90 border border-slate-200/80 shadow-2xs text-[11px] font-semibold text-slate-800 whitespace-nowrap max-w-[130px] truncate pointer-events-none">
-                ${UIController.escapeHtml(n.alias)}
+              <!-- 圓形主體：圖標採中性無色彩定義，器材名稱緊跟圖標置於圓內 -->
+              <div class="w-full h-full rounded-full bg-white flex flex-col items-center justify-center gap-0.5 px-2.5 text-center overflow-hidden"
+                style="border: 2.5px solid ${ringColor};">
+                <div class="node-icon-neutral flex items-center justify-center shrink-0 leading-none">
+                  ${n.iconHtml}
+                </div>
+                <div class="node-label-clamp text-[10px] font-semibold text-slate-800 leading-[1.15] w-full break-words pointer-events-none">
+                  ${UIController.escapeHtml(n.alias)}
+                </div>
               </div>
 
               <!-- 右上角快速歸還鈕 -->
@@ -3106,7 +3631,7 @@
                 <button type="button" onclick="CanvasController.returnNodeToCatalog('${n.id}', event)"
                   onpointerdown="event.stopPropagation()" title="從畫布移除並歸還器材庫"
                   class="w-5 h-5 rounded-full bg-slate-800 hover:bg-rose-600 text-white flex items-center justify-center shadow-sm cursor-pointer">
-                  <span class="material-icons" style="font-size: 12px;">close</span>
+                  <span class="material-icons icon-xs">close</span>
                 </button>
               </div>
 
@@ -3117,14 +3642,14 @@
                 onpointerdown="event.stopPropagation()"
                 title="點選選擇連線類型並拉線"
                 class="port-dot absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-900 hover:bg-indigo-600 text-white border-2 border-white shadow-sm flex items-center justify-center cursor-pointer z-10">
-                <span class="material-icons" style="font-size: 13px;">add</span>
+                <span class="material-icons icon-xs">add</span>
               </button>
             </div>
           `;
         }).join('');
       },
 
-      renderRadialMenu() {
+      renderRadialMenu(graph = null) {
         const layer = document.getElementById('radialMenuLayer');
         if (!layer) return;
         const nodeId = AppState.canvas.radialMenuNodeId;
@@ -3140,14 +3665,7 @@
         }
 
         const R = Config.NODE_RADIUS;
-        const visibleNodes = plan.nodes.filter(n => !AppState.canvas.hiddenEquipmentCategories.has(n.category || '未分類'));
-        const visibleNodeIds = new Set(visibleNodes.map(n => n.id));
-        const visibleCables = plan.cables.filter(c =>
-          AppState.canvas.visibleCableTypes.has(c.type) &&
-          visibleNodeIds.has(c.from) &&
-          visibleNodeIds.has(c.to)
-        );
-        const angleMap = this.computeCableAngleMap(visibleCables, visibleNodes);
+        const { visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
         const portAngle = this.getDefaultPortAngleForNode(nodeId, visibleCables, angleMap);
 
         const originX = node.x + Math.cos(portAngle) * R;
@@ -3166,7 +3684,7 @@
               onpointerdown="CanvasController.startCableFromRadial(event, '${nodeId}', '${key}')"
               title="拉出${info.label}"
               class="radial-type-btn pointer-events-auto absolute px-2.5 py-1 rounded-full text-white text-[11px] font-bold shadow-lg border-2 border-white hover:scale-110 transition-transform flex items-center gap-1 cursor-pointer whitespace-nowrap">
-              <span class="material-icons" style="font-size: 13px;">${info.icon}</span>
+              <span class="material-icons icon-xs">${info.icon}</span>
               <span>${info.shortLabel}</span>
             </button>
           `;
@@ -3181,37 +3699,108 @@
           layer.innerHTML = '';
           return;
         }
-        layer.innerHTML = plan.notes.map(nt => `
-          <div style="left:${nt.x}px; top:${nt.y}px;"
-            onpointerdown="CanvasController.startNoteDrag(event, '${nt.id}')"
-            class="pointer-events-auto absolute w-48 rounded-xl bg-amber-100/95 border border-amber-300 shadow-md overflow-hidden cursor-move">
-            <div class="px-2.5 py-1 bg-amber-200/70 flex items-center justify-between text-[10px] font-bold text-amber-900">
-              <span class="flex items-center gap-1"><span class="material-icons" style="font-size: 12px;">sticky_note_2</span>討論便利貼</span>
-              <button type="button" onclick="event.stopPropagation(); CanvasController.deleteNote('${nt.id}')"
-                class="w-4 h-4 rounded hover:bg-amber-300/80 flex items-center justify-center cursor-pointer">
-                <span class="material-icons" style="font-size: 12px;">close</span>
-              </button>
+        const isLocked = Boolean(plan.isLocked);
+        layer.innerHTML = plan.notes.map(nt => {
+          const titleText = nt.title ?? '討論便利貼';
+          if (nt.collapsed) {
+            const preview = [titleText || '討論便利貼', nt.text ? nt.text.slice(0, 40) : ''].filter(Boolean).join('：');
+            return `
+              <div data-note-id="${nt.id}" style="left:${nt.x}px; top:${nt.y}px;"
+                onpointerdown="CanvasController.startNoteDrag(event, '${nt.id}')"
+                title="${UIController.escapeAttr(preview)}（點選展開，拖曳移動）"
+                class="pointer-events-auto absolute w-9 h-9 rounded-xl bg-amber-100/95 hover:bg-amber-200/95 border border-amber-300 shadow-md text-amber-900 flex items-center justify-center cursor-pointer transition-colors">
+                <span class="material-icons">sticky_note_2</span>
+              </div>
+            `;
+          }
+          return `
+            <div data-note-id="${nt.id}" style="left:${nt.x}px; top:${nt.y}px;"
+              onpointerdown="CanvasController.startNoteDrag(event, '${nt.id}')"
+              class="pointer-events-auto absolute w-48 rounded-xl bg-amber-100/95 border border-amber-300 shadow-md overflow-hidden cursor-move">
+              <div class="px-1.5 py-1 bg-amber-200/75 flex items-center gap-1 text-amber-900">
+                <button type="button"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="CanvasController.toggleNoteCollapse('${nt.id}', event)"
+                  title="折疊便利貼"
+                  class="w-5 h-5 rounded hover:bg-amber-300/80 flex items-center justify-center shrink-0 cursor-pointer">
+                  <span class="material-icons icon-sm">sticky_note_2</span>
+                </button>
+                <input type="text"
+                  value="${UIController.escapeAttr(titleText)}"
+                  placeholder="討論便利貼"
+                  ${isLocked ? 'readonly' : ''}
+                  onpointerdown="CanvasController.handleNoteInputPointerDown(event, '${nt.id}')"
+                  oninput="CanvasController.updateNoteTitle('${nt.id}', this.value)"
+                  title="點選編輯便利貼標題"
+                  class="min-w-0 flex-1 bg-transparent text-[11px] font-bold text-amber-900 placeholder:text-amber-700/60 focus:outline-none focus:bg-amber-50/70 rounded px-1 py-0.5 select-text cursor-text">
+                <button type="button"
+                  onpointerdown="event.stopPropagation()"
+                  onclick="CanvasController.deleteNote('${nt.id}', event)"
+                  title="刪除便利貼"
+                  class="w-5 h-5 rounded hover:bg-amber-300/80 flex items-center justify-center shrink-0 cursor-pointer">
+                  <span class="material-icons icon-xs">close</span>
+                </button>
+              </div>
+              <textarea rows="3"
+                placeholder="在此輸入走線備註或討論事項..."
+                ${isLocked ? 'readonly' : ''}
+                onpointerdown="CanvasController.handleNoteInputPointerDown(event, '${nt.id}')"
+                oninput="CanvasController.updateNoteText('${nt.id}', this.value)"
+                class="w-full p-2 bg-transparent text-xs text-amber-950 placeholder:text-amber-800/45 focus:outline-none resize-none leading-snug select-text cursor-text">${UIController.escapeHtml(nt.text || '')}</textarea>
             </div>
-            <textarea rows="3" oninput="CanvasController.updateNoteText('${nt.id}', this.value)"
-              class="w-full p-2 bg-transparent text-xs text-amber-950 focus:outline-none resize-none leading-snug">${UIController.escapeHtml(nt.text)}</textarea>
-          </div>
-        `).join('');
+          `;
+        }).join('');
+      },
+
+      updateNoteTitle(noteId, value) {
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        const note = plan.notes.find(n => n.id === noteId);
+        if (note) {
+          note.title = value;
+          PlanManager.saveToStorage();
+        }
+      },
+
+      toggleNoteCollapse(noteId, event) {
+        if (event) event.stopPropagation();
+        const plan = PlanManager.getCurrentPlan();
+        const note = plan?.notes.find(n => n.id === noteId);
+        if (!note) return;
+        note.collapsed = !note.collapsed;
+        this.renderNotes();
+        this.renderCables();
+        if (!plan.isLocked) PlanManager.saveToStorage();
       },
 
       updateNoteText(noteId, value) {
         const plan = PlanManager.getCurrentPlan();
-        const note = plan?.notes.find(n => n.id === noteId);
+        if (!plan || plan.isLocked) return;
+        const note = plan.notes.find(n => n.id === noteId);
         if (note) {
           note.text = value;
           PlanManager.saveToStorage();
         }
       },
 
-      deleteNote(noteId) {
+      deleteNote(noteId, event) {
+        if (event) event.stopPropagation();
         const plan = PlanManager.getCurrentPlan();
         if (!plan || plan.isLocked) return;
+        const removedCableIds = new Set(
+          plan.cables.filter(c => c.from === noteId || c.to === noteId).map(c => c.id)
+        );
         plan.notes = plan.notes.filter(n => n.id !== noteId);
+        plan.cables = plan.cables.filter(c => !removedCableIds.has(c.id));
+        if (
+          AppState.canvas.selectedEntity?.id === noteId ||
+          (AppState.canvas.selectedEntity?.type === 'cable' && removedCableIds.has(AppState.canvas.selectedEntity.id))
+        ) {
+          AppState.canvas.selectedEntity = null;
+          InspectorController.close();
+        }
         this.renderNotes();
+        this.renderCables();
         LayerController.render();
         PlanManager.saveToStorage();
       }
@@ -3236,7 +3825,6 @@
         const body = document.getElementById('inspectorBody');
         if (!panel || !title || !body) return;
 
-        // 若右側邊欄目前收合，自動展開以顯示屬性
         if (!AppState.sidebarVisible) UIController.toggleSidebar(true);
 
         if (type === 'node') {
@@ -3245,8 +3833,8 @@
           title.textContent = '器材節點屬性';
           const linkedCables = plan.cables.filter(c => c.from === id || c.to === id);
           body.innerHTML = `
-            <div class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-              <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">${node.iconHtml}</div>
+            <div class="flex items-center gap-2.5">
+              <span class="node-icon-neutral flex items-center justify-center shrink-0">${node.iconHtml}</span>
               <div class="min-w-0">
                 <div class="font-bold text-slate-900 truncate">${UIController.escapeHtml(node.alias)}</div>
                 <div class="text-[11px] text-slate-500 truncate">${UIController.escapeHtml(node.item)} · ${UIController.escapeHtml(node.category)}</div>
@@ -3278,7 +3866,7 @@
               ${node.manualUrl ? `
                 <a href="${UIController.escapeAttr(node.manualUrl)}" target="_blank" rel="noopener noreferrer"
                   class="inline-flex items-center gap-1 text-indigo-600 hover:underline font-medium">
-                  <span class="material-icons" style="font-size: 14px;">menu_book</span>開啟原廠說明書 / 教學
+                  <span class="material-icons icon-sm">menu_book</span>開啟原廠說明書 / 教學
                 </a>
               ` : ''}
               <div>
@@ -3289,34 +3877,39 @@
               <div class="text-[11px] text-slate-400">已連接訊號線：${linkedCables.length} 條</div>
             </div>
             <div class="pt-2 border-t border-slate-100">
-              <button type="button" onclick="CanvasController.returnNodeToCatalog('${node.id}')"
-                class="w-full py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer">
-                從畫布移除並歸還器材庫
+              <button type="button" onclick="CanvasController.returnNodeToCatalog('${node.id}')" class="btn-danger">
+                撤回器材庫
               </button>
             </div>
           `;
         } else if (type === 'cable') {
           const cable = plan.cables.find(c => c.id === id);
           if (!cable) return;
-          const fromNode = plan.nodes.find(n => n.id === cable.from);
-          const toNode = plan.nodes.find(n => n.id === cable.to);
+          const fromLabel = PlanManager.getEntityLabel(plan, cable.from);
+          const toLabel = PlanManager.getEntityLabel(plan, cable.to);
           title.textContent = '訊號連線屬性';
           body.innerHTML = `
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 font-semibold text-slate-800">
-              ${UIController.escapeHtml(fromNode?.alias || '?')} → ${UIController.escapeHtml(toNode?.alias || '?')}
+              ${UIController.escapeHtml(fromLabel)} → ${UIController.escapeHtml(toLabel)}
             </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1.5">訊號類型</label>
               <div class="grid grid-cols-2 gap-1.5">
-                ${Object.entries(Config.CABLE_TYPES).map(([key, info]) => `
-                  <button type="button" onclick="InspectorController.updateCableType('${cable.id}', '${key}')"
-                    class="py-2 px-2 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
-                      cable.type === key ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }">
-                    <span class="w-2 h-2 rounded-full" style="background:${info.color}"></span>
-                    <span>${info.shortLabel}</span>
-                  </button>
-                `).join('')}
+                ${Object.entries(Config.CABLE_TYPES).map(([key, info]) => {
+                  const isActive = cable.type === key;
+                  const btnStyle = isActive
+                    ? `background-color: ${info.color}; border-color: ${info.color};`
+                    : `border-color: ${info.color};`;
+                  return `
+                    <button type="button" onclick="InspectorController.updateCableType('${cable.id}', '${key}')"
+                      style="${btnStyle}"
+                      class="py-2 px-2 rounded-lg border text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer ${
+                        isActive ? 'text-white' : 'bg-white text-slate-700 hover:bg-slate-50'
+                      }">
+                      <span>${info.shortLabel}</span>
+                    </button>
+                  `;
+                }).join('')}
               </div>
             </div>
             <div>
@@ -3325,13 +3918,8 @@
                 oninput="InspectorController.updateCableNote('${cable.id}', this.value)"
                 class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-500">
             </div>
-            <div class="flex gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onclick="InspectorController.resetCableAngles('${cable.id}')"
-                class="flex-1 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium cursor-pointer">
-                重設圓周角度
-              </button>
-              <button type="button" onclick="InspectorController.deleteCable('${cable.id}')"
-                class="flex-1 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer">
+            <div class="pt-2 border-t border-slate-100">
+              <button type="button" onclick="InspectorController.deleteCable('${cable.id}')" class="btn-danger">
                 刪除連線
               </button>
             </div>
@@ -3347,8 +3935,7 @@
                 oninput="InspectorController.updateZoneLabel('${zone.id}', this.value)"
                 class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:border-slate-500">
             </div>
-            <button type="button" onclick="CanvasController.deleteZone('${zone.id}')"
-              class="w-full py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold cursor-pointer">
+            <button type="button" onclick="CanvasController.deleteZone('${zone.id}')" class="btn-danger">
               刪除區域框
             </button>
           `;
@@ -3388,17 +3975,6 @@
         const cable = plan?.cables.find(c => c.id === cableId);
         if (!cable || plan.isLocked) return;
         cable.note = note;
-        PlanManager.saveToStorage();
-      },
-
-      resetCableAngles(cableId) {
-        const plan = PlanManager.getCurrentPlan();
-        const cable = plan?.cables.find(c => c.id === cableId);
-        if (!cable || plan.isLocked) return;
-        cable.startAngle = null;
-        cable.endAngle = null;
-        CanvasController.renderCables();
-        CanvasController.renderNodes();
         PlanManager.saveToStorage();
       },
 
