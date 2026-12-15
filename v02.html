@@ -1,0 +1,3434 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AV 音場與舞台系統連線規劃平台</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .material-icons, .material-icons-outlined { font-size: 18px; line-height: 1; vertical-align: middle; }
+    .icon-xs   { font-size: 12px !important; }
+    .icon-sm   { font-size: 14px !important; }
+    .icon-md   { font-size: 15px !important; }
+    .icon-base { font-size: 16px !important; }
+
+    .modal-backdrop {
+      background-color: rgba(15, 23, 42, 0.42);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-card {
+      background-color: #ffffff;
+      border-radius: 1.125rem;
+      box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.24), 0 0 0 1px rgba(15, 23, 42, 0.05);
+      border: 1px solid #e2e8f0;
+      overflow: hidden;
+      animation: modalPop 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .btn-danger {
+      width: 100%;
+      padding: 0.55rem 0.75rem;
+      border-radius: 0.75rem;
+      background-color: #e11d48;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(225, 29, 72, 0.25);
+      transition: background-color 0.15s ease, transform 0.12s ease;
+      cursor: pointer;
+    }
+    .btn-danger:hover { background-color: #be123c; }
+    .btn-danger:active { transform: scale(0.985); }
+
+    /* 畫布背景與訊號動畫 */
+    .canvas-plain-bg {
+      background-color: #f8fafc;
+      background-image: radial-gradient(circle at 50% 35%, rgba(255, 255, 255, 0.9) 0%, rgba(241, 245, 249, 0.55) 100%);
+    }
+    @keyframes cableDashFlow { to { stroke-dashoffset: -24; } }
+    .cable-animated { animation: cableDashFlow 1.2s linear infinite; }
+
+    /* 器材節點立體陰影、圖標放大 120% (22px) 與快捷列 */
+    .canvas-node {
+      box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.1), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
+      transition: box-shadow 0.18s ease;
+    }
+    .canvas-node:hover { box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.18), 0 4px 8px -4px rgba(15, 23, 42, 0.08); }
+    .node-selected { box-shadow: 0 0 0 2.5px #0f172a, 0 12px 24px -6px rgba(15, 23, 42, 0.25) !important; }
+    .node-quick-actions {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(3px) scale(0.92);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .canvas-node:hover .node-quick-actions,
+    .node-selected .node-quick-actions { opacity: 1; pointer-events: auto; transform: translateY(0) scale(1); }
+    .node-icon-neutral, .node-icon-neutral * { color: #334155 !important; fill: currentColor; }
+    .canvas-node .node-icon-neutral .material-icons,
+    .canvas-node .node-icon-neutral .material-icons-outlined { font-size: 22px !important; }
+    .canvas-node .node-icon-neutral svg { width: 22px; height: 22px; }
+    .node-label-clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* 圓周拉線點與 2×2 選單進場動效 */
+    .port-dot {
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.15s ease, background-color 0.15s ease, opacity 0.2s ease, box-shadow 0.15s ease;
+    }
+    .canvas-node.port-visible .port-dot,
+    .port-dot:hover { opacity: 1; pointer-events: auto; }
+    .port-dot:hover { transform: translate(-50%, -50%) scale(1.22); box-shadow: 0 4px 10px rgba(79, 70, 229, 0.35); }
+    @keyframes radialPop {
+      from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); }
+      to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .radial-grid-menu { animation: radialPop 0.15s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    @keyframes toastPop {
+      from { opacity: 0; transform: translate(-50%, 8px); }
+      to   { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-enter { animation: toastPop 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col antialiased selection:bg-slate-800 selection:text-white select-none">
+
+  <!-- 頂部協作與規劃導覽列 -->
+  <header class="h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-4 flex items-center justify-between gap-2 shrink-0 z-30 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <div class="flex items-center gap-2 min-w-0 flex-1">
+      <!-- 主標題下拉選單 -->
+      <div class="relative shrink-0" id="mainBrandDropdownWrapper">
+        <button type="button" onclick="UIController.toggleDropdown('mainBrandMenu', event)" title="開啟系統選單（方案、匯出討論）"
+          class="flex items-center gap-2 px-2 py-1.5 -ml-1 rounded-xl hover:bg-slate-100/90 active:bg-slate-200/70 transition-colors cursor-pointer text-left">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-800 to-slate-950 text-white flex items-center justify-center shadow-sm ring-1 ring-slate-900/10 shrink-0">
+            <span class="material-icons">graphic_eq</span>
+          </div>
+          <div class="flex items-center gap-0.5 min-w-0">
+            <h1 class="text-xs sm:text-sm font-bold text-slate-900 tracking-tight leading-tight whitespace-nowrap">AV 音場與舞台系統規劃</h1>
+            <span class="material-icons icon-base text-slate-400">expand_more</span>
+          </div>
+        </button>
+
+        <div id="mainBrandMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 z-40 text-xs">
+          <div class="px-3.5 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">方案</div>
+          <button type="button" onclick="CloudService.openCloudModal()" class="w-full px-3.5 py-2 text-left hover:bg-indigo-50/70 flex items-center gap-2.5 text-indigo-700 font-medium transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-indigo-500">folder_open</span>載入方案
+          </button>
+          <button type="button" onclick="PlanManager.openSaveModal()" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 font-medium transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-slate-500">save</span>儲存方案
+          </button>
+          <button type="button" onclick="PlanManager.duplicateCurrentPlan()" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-slate-400">content_copy</span>複製對照提案
+          </button>
+          <button type="button" onclick="PlanManager.clearCurrentCanvas()" class="w-full px-3.5 py-2 text-left hover:bg-amber-50/70 flex items-center gap-2.5 text-amber-700 transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-amber-500">layers_clear</span>清空畫布 (歸還全部)
+          </button>
+          <div class="my-1.5 border-t border-slate-100"></div>
+          <div class="px-3.5 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">匯出討論</div>
+          <button type="button" onclick="UIController.openShareModal()" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-800 font-medium transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-slate-700">ios_share</span>匯出清單 / 團隊討論與分享
+          </button>
+          <button type="button" onclick="PlanManager.exportPngImage()" class="w-full px-3.5 py-2 text-left hover:bg-emerald-50/70 flex items-center gap-2.5 text-emerald-700 font-medium transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-emerald-600">image</span>匯出圖檔 (.png)
+          </button>
+        </div>
+      </div>
+
+      <div class="h-5 w-px bg-slate-200/90 mx-0.5 hidden sm:block shrink-0"></div>
+
+      <!-- 多方案分頁與超過 4 份時之切換下拉選單 -->
+      <div id="planTabsContainer" class="flex items-center gap-1.5 overflow-x-auto min-w-0 py-1"></div>
+      <div id="planDropdownWrapper" class="hidden relative shrink-0">
+        <button type="button" id="planSwitcherBtn" onclick="UIController.toggleDropdown('planSwitcherMenu', event)"
+          class="max-w-[220px] sm:max-w-[320px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer">
+          <span id="planSwitcherLabel" class="truncate">方案</span>
+          <span id="planSwitcherCount" class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-white/15 text-slate-200 font-mono">5/8</span>
+          <span class="material-icons icon-md shrink-0 text-slate-300">expand_more</span>
+        </button>
+        <div id="planSwitcherMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 z-40 text-xs"></div>
+      </div>
+
+      <button type="button" id="addPlanBtn" onclick="PlanManager.createNewPlan()" title="建立新配置方案（空白畫布，最多 8 個）"
+        class="shrink-0 w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200/90 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+        <span class="material-icons icon-base">add</span>
+      </button>
+    </div>
+
+    <!-- 右側整合式同步與儲存狀態鈕 -->
+    <div class="flex items-center shrink-0">
+      <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span id="syncLabel" class="hidden sm:inline">同步中 · 已存</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主工作區：中央無限畫布 + 右側分頁邊欄 -->
+  <div class="flex-1 flex min-h-0 relative">
+    <main id="canvasViewport" class="flex-1 relative overflow-hidden canvas-plain-bg touch-none">
+      <!-- 右側邊欄召喚鈕 -->
+      <button type="button" id="sidebarToggleBtn" onclick="UIController.toggleSidebar()" onpointerdown="event.stopPropagation()" title="隱藏右側工具欄"
+        class="absolute top-3 right-0 z-30 h-9 pl-2.5 pr-2.5 rounded-l-xl bg-white/95 backdrop-blur-md hover:bg-slate-50 border border-r-0 border-slate-200/90 shadow-sm flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer select-none">
+        <span id="sidebarToggleIcon" class="material-icons icon-base text-slate-500">chevron_right</span>
+        <span id="sidebarToggleLabel">隱藏</span>
+      </button>
+
+      <!-- 區域框／便利貼繪製模式提示 -->
+      <div id="activeToolBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium shadow-lg ring-1 ring-white/10">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+        <span id="activeToolBannerText">點擊畫布放置</span>
+        <button type="button" onclick="CanvasController.setTool('select')" title="切回移動模式"
+          class="w-5 h-5 rounded-lg hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons icon-xs">close</span>
+        </button>
+      </div>
+
+      <!-- 畫布世界座標容器 -->
+      <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left pointer-events-none" style="width: 3200px; height: 2200px;">
+        <div id="zonesLayer" class="absolute inset-0 pointer-events-none"></div>
+        <svg id="cablesSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
+          <defs id="cablesDefs"></defs>
+          <g id="cablesGroup"></g>
+          <path id="tempCablePath" d="" fill="none" stroke="#3b82f6" stroke-width="2.5" stroke-dasharray="6,4" class="hidden" />
+        </svg>
+        <div id="nodesLayer" class="absolute inset-0 pointer-events-none"></div>
+        <div id="notesLayer" class="absolute inset-0 pointer-events-none"></div>
+        <div id="radialMenuLayer" class="absolute inset-0 pointer-events-none z-30"></div>
+      </div>
+
+      <!-- 左下角圖例與操作提示 -->
+      <div class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
+        <span id="canvasLegendTypes" class="flex items-center gap-3 font-medium text-slate-600"></span>
+        <span class="text-slate-300">|</span>
+        <span>滑動或雙指平移 · Ctrl/捏合縮放 · 連按器材看屬性 · 點圓周 + 拉線</span>
+      </div>
+
+      <!-- 右下角縮放與視角控制列 -->
+      <div class="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-sm">
+        <button type="button" onclick="CanvasController.zoomBy(-0.1)" title="縮小畫布" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons icon-base">remove</span>
+        </button>
+        <span id="zoomLevelLabel" class="text-xs font-mono font-semibold text-slate-700 w-11 text-center">100%</span>
+        <button type="button" onclick="CanvasController.zoomBy(0.1)" title="放大畫布" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons icon-base">add</span>
+        </button>
+        <div class="h-4 w-px bg-slate-200 mx-1"></div>
+        <button type="button" onclick="CanvasController.fitToContent()" title="置中並適應所有物件" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons icon-base">fit_screen</span>
+        </button>
+        <button type="button" onclick="CanvasController.resetView()" title="重設畫布位置與縮放 (100%)" class="px-2.5 h-7 rounded-xl hover:bg-slate-100 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
+          100%
+        </button>
+      </div>
+    </main>
+
+    <!-- 右側邊欄：器材庫 / 繪製工具 / 圖層 + 覆蓋式屬性檢查器 -->
+    <aside id="equipmentSidebar" class="relative w-72 sm:w-80 bg-white border-l border-slate-200/90 flex flex-col shrink-0 z-20 transition-all duration-200 shadow-[-2px_0_12px_rgba(15,23,42,0.03)]">
+      <div id="sidebarReturnOverlay" class="hidden pointer-events-none absolute inset-0 z-30 bg-emerald-500/15 backdrop-blur-[2px] border-2 border-dashed border-emerald-500 flex flex-col items-center justify-center gap-2 text-emerald-800">
+        <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg">
+          <span class="material-icons" style="font-size: 24px;">keyboard_return</span>
+        </div>
+        <span class="text-xs font-bold bg-white/95 px-3.5 py-1.5 rounded-full shadow-sm border border-emerald-200">放開滑鼠即可歸還器材庫</span>
+      </div>
+
+      <!-- 頂部三並列分頁 -->
+      <div class="grid grid-cols-3 border-b border-slate-200/80 bg-slate-50/40 shrink-0">
+        <button type="button" id="sidebarTab_catalog" onclick="SidebarController.setTab('catalog')" title="可用器材庫"
+          class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-slate-900 text-[11px] font-semibold text-slate-900 bg-white transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-sm">inventory_2</span><span>器材庫</span>
+        </button>
+        <button type="button" id="sidebarTab_tools" onclick="SidebarController.setTab('tools')" title="繪製工具"
+          class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-sm">draw</span><span>繪製工具</span>
+        </button>
+        <button type="button" id="sidebarTab_layers" onclick="SidebarController.setTab('layers')" title="顯示圖層控制"
+          class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-sm">layers</span><span>圖層</span>
+        </button>
+      </div>
+
+      <!-- 分頁 1：可用器材庫 -->
+      <div id="sidebarPane_catalog" class="flex-1 flex flex-col min-h-0">
+        <div class="p-3 border-b border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-bold text-slate-800 tracking-wide truncate">DragManage 清冊</span>
+              <a id="sourceCatalogLink" href="#" target="_blank" rel="noopener noreferrer" title="開啟原始 DragManage 設備清冊網頁"
+                class="text-slate-400 hover:text-slate-700 inline-flex items-center shrink-0 transition-colors">
+                <span class="material-icons icon-sm">open_in_new</span>
+              </a>
+              <button type="button" onclick="CloudService.fetchCustomEquipment(true)" title="從雲端重新整理額外器材"
+                class="text-slate-400 hover:text-indigo-600 inline-flex items-center shrink-0 transition-colors cursor-pointer">
+                <span class="material-icons icon-sm">sync</span>
+              </button>
+            </div>
+            <span id="catalogCountBadge" class="text-[11px] text-slate-500 font-medium bg-slate-100 px-2 py-0.5 rounded-full shrink-0">0/0 可用</span>
+          </div>
+
+          <div class="relative">
+            <span class="material-icons icon-base text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
+            <input type="text" id="equipmentSearchInput" oninput="SidebarController.render()" placeholder="搜尋代稱、本名、位置或型號..."
+              class="w-full pl-8 pr-3 py-1.5 bg-slate-100/80 border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all">
+          </div>
+
+          <div id="categoryChips" class="flex items-center gap-1 overflow-x-auto pb-0.5"></div>
+        </div>
+
+        <div id="sidebarEquipmentList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+
+        <div class="p-2.5 border-t border-slate-100 bg-slate-50/70">
+          <button type="button" onclick="UIController.openCustomEquipmentModal()"
+            class="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 hover:border-slate-500 hover:bg-white text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
+            <span class="material-icons icon-base">add_circle_outline</span>
+            <span>登錄額外規劃器材 (+1)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 分頁 2：繪製工具 -->
+      <div id="sidebarPane_tools" class="hidden flex-1 overflow-y-auto p-3 space-y-3">
+        <div class="text-[11px] font-semibold text-slate-400 px-0.5">畫布元件與互動道具</div>
+        <div class="space-y-2">
+          <button type="button" id="toolBtn_select" onclick="CanvasController.setTool('select')"
+            class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-900 bg-slate-900 text-white text-left shadow-sm transition-all cursor-pointer">
+            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">near_me</span></div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold">移動 / 選取</div>
+              <div class="text-[11px] opacity-75 mt-0.5 leading-snug">拖移器材與區域框、雙擊器材看屬性、拖回右側歸還</div>
+            </div>
+          </button>
+          <button type="button" id="toolBtn_zone" onclick="CanvasController.setTool('zone')"
+            class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800 text-left transition-all cursor-pointer">
+            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">crop_free</span></div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold">場地區域框</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，建立主舞台、觀眾席或音控室分區</div>
+            </div>
+          </button>
+          <button type="button" id="toolBtn_note" onclick="CanvasController.setTool('note')"
+            class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800 text-left transition-all cursor-pointer">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">sticky_note_2</span></div>
+            <div class="min-w-0">
+              <div class="text-xs font-bold">討論便利貼</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，釘選現場走線備註或團隊討論批註</div>
+            </div>
+          </button>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-[11px] text-slate-500">
+          <div class="font-semibold text-slate-700 flex items-center gap-1">
+            <span class="material-icons icon-sm text-slate-400">tips_and_updates</span><span>拉線與檢視小提示</span>
+          </div>
+          <p class="leading-relaxed">• 點擊器材圓周上的 <span class="font-semibold text-slate-700">+</span> 拉線點即可選擇音訊、影像、無線或電控連線。</p>
+          <p class="leading-relaxed">• 切換至右側 <span class="font-semibold text-slate-700">「圖層」</span> 分頁，可自由勾選各器材分類、連線性質、區域框與便利貼的顯示狀態。</p>
+        </div>
+      </div>
+
+      <!-- 分頁 3：圖層顯示控制 -->
+      <div id="sidebarPane_layers" class="hidden flex-1 flex flex-col min-h-0">
+        <div class="px-3 py-2.5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+          <span class="text-xs font-bold text-slate-700">畫布顯示圖層</span>
+          <div class="flex items-center gap-2 text-[11px]">
+            <button type="button" onclick="LayerController.setAll(true)" class="text-slate-600 hover:text-slate-900 font-medium cursor-pointer">全開</button>
+            <span class="text-slate-300">|</span>
+            <button type="button" onclick="LayerController.setAll(false)" class="text-slate-500 hover:text-rose-600 font-medium cursor-pointer">全關</button>
+          </div>
+        </div>
+        <div id="layersPanelBody" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
+      </div>
+
+      <!-- 屬性檢查器覆蓋層 -->
+      <div id="inspectorPanel" class="hidden absolute inset-0 z-40 bg-white flex flex-col">
+        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+          <span id="inspectorTitle" class="text-xs font-bold text-slate-800">項目屬性</span>
+          <button type="button" onclick="InspectorController.close()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+            <span class="material-icons icon-base">close</span>
+          </button>
+        </div>
+        <div id="inspectorBody" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs"></div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- 彈窗 1：匯出與團隊討論報告 -->
+  <div id="shareModal" onclick="UIController.closeModal('shareModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-lg">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <div class="flex items-center gap-2">
+          <span class="material-icons text-slate-800">forum</span>
+          <h2 class="text-sm font-bold text-slate-900">方案清單與討論匯出</h2>
+        </div>
+        <button type="button" onclick="UIController.closeModal('shareModal')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1.5">自動彙整之設備與訊號連線摘要（可直接複製貼到群組討論）</label>
+          <textarea id="planSummaryText" rows="9" readonly class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-700 leading-relaxed focus:outline-none"></textarea>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="PlanManager.copySummaryToClipboard()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+            <span class="material-icons icon-base">content_copy</span><span>複製討論文字摘要</span>
+          </button>
+          <button type="button" onclick="PlanManager.exportPngImage()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+            <span class="material-icons icon-base">image</span><span>匯出圖檔 (.png)</span>
+          </button>
+          <button type="button" onclick="PlanManager.exportJsonFile()" class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+            <span class="material-icons icon-base">download</span><span>匯出配置檔 (.json)</span>
+          </button>
+          <label class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+            <span class="material-icons icon-base">upload_file</span><span>載入夥伴方案</span>
+            <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 2：新增自訂規劃器材 -->
+  <div id="customEquipmentModal" onclick="UIController.closeModal('customEquipmentModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-sm">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <h2 class="text-sm font-bold text-slate-900">登錄額外規劃器材 (+1 份)</h2>
+        <button type="button" onclick="UIController.closeModal('customEquipmentModal')" class="w-7 h-7 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+      <div class="p-5 space-y-3 text-xs">
+        <div>
+          <label class="block font-medium text-slate-600 mb-1">器材顯示代稱 *</label>
+          <input type="text" id="customAliasInput" placeholder="例如：主左線陣列喇叭 L / 導播機" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">系統分類</label>
+            <select id="customCategoryInput" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none">
+              <option value="音控">音控</option>
+              <option value="媒體">媒體</option>
+              <option value="攝錄">攝錄</option>
+              <option value="固定設備">固定設備</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium text-slate-600 mb-1">圖示樣式</label>
+            <select id="customIconInput" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none">
+              <option value="speaker">喇叭 / 音響</option>
+              <option value="tune">混音控台</option>
+              <option value="mic">麥克風</option>
+              <option value="settings_input_antenna">天線 / 介面箱</option>
+              <option value="videocam">投影機 / 攝影機</option>
+              <option value="tv">螢幕 / 顯示器</option>
+              <option value="router">網路 / 訊號分配</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block font-medium text-slate-600 mb-1">廠牌型號 / 規格備註</label>
+          <input type="text" id="customModelInput" placeholder="例如：L-Acoustics Kara II / Dante" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
+        </div>
+        <div class="pt-2">
+          <button type="button" onclick="SidebarController.createCustomAndPlace()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold shadow-sm transition-colors cursor-pointer">
+            登錄並放置到畫布
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 3：儲存方案 -->
+  <div id="savePlanModal" onclick="UIController.closeModal('savePlanModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-sm">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+        <div class="flex items-center gap-2">
+          <span class="material-icons text-slate-800">save</span>
+          <h2 class="text-sm font-bold text-slate-900">儲存方案</h2>
+        </div>
+        <button type="button" onclick="UIController.closeModal('savePlanModal')" class="w-7 h-7 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons">close</span>
+        </button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-600 mb-1">方案名稱 *</label>
+          <input type="text" id="savePlanNameInput" placeholder="請輸入方案名稱（亦作為雲端檔名）" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
+        </div>
+        <div>
+          <label class="block font-medium text-slate-600 mb-1">提案人（選填）</label>
+          <input type="text" id="savePlanAuthorInput" placeholder="例如：阿明（FOH 音控）" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
+        </div>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <button type="button" id="savePlanCloudBtn" onclick="PlanManager.commitSaveModal('cloud')" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+            <span class="material-icons icon-base">cloud_upload</span><span id="savePlanCloudLabel">存入雲端</span>
+          </button>
+          <button type="button" onclick="PlanManager.commitSaveModal('json')" class="py-2.5 px-3 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+            <span class="material-icons icon-base">download</span><span>匯出 *.json</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 4：載入方案 -->
+  <div id="cloudPlansModal" onclick="UIController.closeModal('cloudPlansModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-xl flex flex-col max-h-[85vh]">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
+        <h2 class="text-sm font-bold text-slate-900 truncate">載入方案</h2>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" onclick="CloudService.fetchCloudPlans(true)" title="重新整理雲端清單" class="w-8 h-8 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+            <span class="material-icons">refresh</span>
+          </button>
+          <button type="button" onclick="UIController.closeModal('cloudPlansModal')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+            <span class="material-icons">close</span>
+          </button>
+        </div>
+      </div>
+      <div class="px-4 py-3 border-b border-slate-100 shrink-0">
+        <div class="relative">
+          <span class="material-icons icon-base text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
+          <input type="text" id="cloudSearchInput" oninput="CloudService.renderCloudList()" placeholder="搜尋雲端方案名稱或提案人..."
+            class="w-full pl-8 pr-3 py-1.5 bg-slate-100/80 border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400">
+        </div>
+      </div>
+      <div id="cloudPlansList" class="flex-1 overflow-y-auto p-4 space-y-2 text-xs"></div>
+      <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0 text-xs">
+        <button type="button" id="cloudDeleteHoldBtn"
+          onpointerdown="CloudService.startHoldDelete(event)" onpointerup="CloudService.cancelHoldDelete()"
+          onpointerleave="CloudService.cancelHoldDelete()" onpointercancel="CloudService.cancelHoldDelete()"
+          disabled title="按住不放超過 3 秒以刪除勾選的雲端方案"
+          class="relative overflow-hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold flex items-center justify-center gap-1.5 transition-colors select-none touch-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          <span id="cloudDeleteHoldProgress" class="pointer-events-none absolute inset-y-0 left-0 w-0 bg-rose-600/25"></span>
+          <span class="material-icons icon-md relative z-10">delete_outline</span>
+          <span id="cloudDeleteHoldLabel" class="relative z-10 whitespace-nowrap">按住刪除</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="cloudLoadSelectedBtn" onclick="CloudService.loadSelectedCloudPlans()" disabled
+            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
+            <span class="material-icons icon-md">folder_open</span><span id="cloudLoadSelectedLabel">載入</span>
+          </button>
+          <label class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+            <span class="material-icons icon-md text-slate-500">upload_file</span><span>匯入本機檔案</span>
+            <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 5：雲端存檔版本衝突確認 -->
+  <div id="cloudConflictModal" onclick="UIController.closeModal('cloudConflictModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-md">
+      <div class="px-5 py-3.5 border-b border-amber-100 bg-amber-50/80 flex items-center gap-2">
+        <span class="material-icons text-amber-600">warning_amber</span>
+        <h2 class="text-sm font-bold text-amber-900">偵測到雲端版本衝突</h2>
+      </div>
+      <div class="p-5 space-y-4 text-xs text-slate-600">
+        <p id="cloudConflictMessage" class="leading-relaxed">此方案在雲端已有較新的修訂版本或同名檔案，直接儲存將會覆蓋雲端內容。</p>
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          <button type="button" onclick="CloudService.resolveConflict('saveAsNew')" class="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold shadow-sm transition-colors cursor-pointer">另存為新雲端方案</button>
+          <button type="button" onclick="CloudService.resolveConflict('overwrite')" class="flex-1 py-2.5 px-3 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition-colors cursor-pointer">強制覆蓋雲端</button>
+          <button type="button" onclick="UIController.closeModal('cloudConflictModal')" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium transition-colors cursor-pointer">取消</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示訊息 -->
+  <div id="toastBanner" class="hidden fixed bottom-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium px-4 py-2 rounded-full shadow-lg ring-1 ring-white/10"></div>
+
+  <!-- Firebase Modular SDK 初始化（av-sandobx Firestore） -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, setDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCIldjbqxYEXni3BVAd-NNhyp5mLCowGIk",
+      authDomain: "av-sandobx.firebaseapp.com",
+      projectId: "av-sandobx",
+      storageBucket: "av-sandobx.firebasestorage.app",
+      messagingSenderId: "240244219759",
+      appId: "1:240244219759:web:0168cec136d20f20e9529a"
+    };
+
+    try {
+      const db = getFirestore(initializeApp(firebaseConfig));
+      window.FirestoreBridge = { ready: true, projectId: firebaseConfig.projectId, db, collection, doc, getDoc, getDocs, setDoc, deleteDoc };
+    } catch (err) {
+      console.error('Firebase 初始化失敗：', err);
+      window.FirestoreBridge = { ready: false, error: err };
+    }
+    window.dispatchEvent(new CustomEvent('firestore-ready'));
+  </script>
+
+  <script>
+    /* ============================================================================
+     * Utils & Config & AppState
+     * ============================================================================ */
+    const Utils = {
+      uid: (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+    };
+
+    const Config = {
+      SOURCE_APP_URL: 'https://leonleedig.github.io/DragManage/app.html',
+      SHEET_ID: '1UGZQa5FQY-3CaTtC7-8LfJz70sDX1UbkbVDAGciEZjQ',
+      SHEET_GID: '',
+      SHEET_NAME: '',
+      TIMEOUT_MS: 9000,
+      STORAGE_KEY: 'av_stage_planner_plans_v3',
+      MAX_PLANS: 8,
+      TAB_COLLAPSE_THRESHOLD: 4,
+      NODE_RADIUS: 34,
+
+      CABLE_TYPES: {
+        audio:    { label: '音訊線',   shortLabel: '音訊', icon: 'graphic_eq', color: '#2563eb', dash: '',    marker: 'url(#arrow-audio)' },
+        video:    { label: '影像線',   shortLabel: '影像', icon: 'videocam',   color: '#059669', dash: '',    marker: 'url(#arrow-video)' },
+        wireless: { label: '無線傳輸', shortLabel: '無線', icon: 'wifi',       color: '#9333ea', dash: '6,4', marker: 'url(#arrow-wireless)', animated: true },
+        power:    { label: '電源/控制', shortLabel: '電控', icon: 'bolt',       color: '#d97706', dash: '3,3', marker: 'url(#arrow-power)' }
+      },
+      CATEGORY_COLORS: { '音控': '#2563eb', '媒體': '#059669', '攝錄': '#7c3aed', '固定設備': '#475569' },
+      STATUS_BADGES: {
+        '正常': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        '儲備': 'bg-sky-50 text-sky-700 border-sky-200',
+        '暫代': 'bg-amber-50 text-amber-700 border-amber-200',
+        '外借': 'bg-teal-50 text-teal-700 border-teal-200',
+        '送修': 'bg-orange-50 text-orange-700 border-orange-200',
+        '損壞': 'bg-rose-50 text-rose-700 border-rose-200'
+      },
+      FALLBACK_ITEMS: [
+        { rowNumber: 2,  item: '投影機',         category: '媒體',     location: '四樓 歡喜地', status: '正常', note: '',         alias: '投影機',     iconHtml: '<span class="material-icons">videocam</span>',               model: '',              manualUrl: '',                                              extraInfo: '' },
+        { rowNumber: 3,  item: '音響擴大器',     category: '固定設備', location: '三樓 音控室', status: '正常', note: '',         alias: '音響',       iconHtml: '<span class="material-icons">speaker</span>',                model: 'YAMAHA MA2120', manualUrl: 'https://tw.yamaha.com/zh/download/files/2097944/', extraInfo: '' },
+        { rowNumber: 4,  item: '麥克風接收天線', category: '固定設備', location: '四樓 歡喜地', status: '正常', note: '',         alias: '接收器',     iconHtml: '<span class="material-icons">settings_input_antenna</span>', model: 'MIPRO ACT 323', manualUrl: 'https://www.youtube.com/watch?v=7bTNLrbrvAE',      extraInfo: '' },
+        { rowNumber: 6,  item: '無線麥克風',     category: '音控',     location: '一樓 齋堂',   status: '正常', note: '#2',       alias: '無線2 (5D)', iconHtml: '<span class="material-icons">mic</span>',                    model: 'MIPRO ACT 33H', manualUrl: 'https://youtu.be/cOe7mJ5Ank8',                     extraInfo: '' },
+        { rowNumber: 19, item: '無線麥克風',     category: '音控',     location: '三樓 音控室', status: '損壞', note: '#2-舊',    alias: '無線2 (6C)', iconHtml: '<span class="material-icons">mic</span>',                    model: 'MIPRO ACT 33H', manualUrl: 'https://youtu.be/cOe7mJ5Ank8',                     extraInfo: '' },
+        { rowNumber: 20, item: '無線麥克風',     category: '音控',     location: '三樓 音控室', status: '儲備', note: '2025購入', alias: '無線麥',     iconHtml: '<span class="material-icons">mic</span>',                    model: 'MIPRO ACT 32H', manualUrl: 'https://youtu.be/cOe7mJ5Ank8',                     extraInfo: '' }
+      ]
+    };
+
+    const AppState = {
+      catalog: [],
+      customCatalog: [],
+      deviceSpecsMap: {}, // { [specKey]: { schemaVersion, specKey, displayName, ports: [...], updatedAt } }
+      selectedCategory: '全部',
+      sidebarTab: 'catalog',
+      sidebarVisible: true,
+      expandedItemGroups: new Set(),
+      plans: [],
+      currentPlanId: null,
+      canvas: {
+        zoom: 1, panX: 0, panY: 0,
+        activeTool: 'select',
+        visibleCableTypes: new Set(Object.keys(Config.CABLE_TYPES)),
+        hiddenEquipmentCategories: new Set(),
+        showZones: true,
+        showNotes: true,
+        selectedEntity: null,
+        radialMenuNodeId: null
+      }
+    };
+
+    /* ============================================================================
+     * DataService：DragManage 試算表三通道同步（JSONP + GViz + CSV）
+     * ============================================================================ */
+    const DataService = {
+      isSyncing: false,
+      normalizeText: (val) => String(val || '').replace(/\s+/g, ' ').trim(),
+
+      buildSheetUrl(format = 'json', callbackName = '') {
+        let url = `https://docs.google.com/spreadsheets/d/${Config.SHEET_ID}/gviz/tq?tqx=out:${format}`;
+        if (callbackName) url += `;responseHandler:${callbackName}`;
+        if (Config.SHEET_GID) url += `&gid=${encodeURIComponent(Config.SHEET_GID)}`;
+        else if (Config.SHEET_NAME) url += `&sheet=${encodeURIComponent(Config.SHEET_NAME)}`;
+        return url;
+      },
+
+      async fetchText(url) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), Config.TIMEOUT_MS);
+        try { return await (await fetch(url, { signal: controller.signal })).text(); }
+        finally { clearTimeout(timer); }
+      },
+
+      parseIconHtml(raw) {
+        const str = this.normalizeText(raw);
+        if (!str) return '<span class="material-icons">devices</span>';
+        return str.includes('<') ? str : `<span class="material-icons">${UIController.escapeHtml(str)}</span>`;
+      },
+
+      mapRowToItem(row, rowNumber) {
+        const get = (idx) => this.normalizeText(row[idx]);
+        const item = get(0), alias = get(5) || item;
+        if (!item && !alias) return null;
+        return {
+          rowNumber, item: item || alias, category: get(1) || '未分類',
+          location: get(2) || '未指定', status: get(3) || '正常', note: get(4),
+          alias, iconHtml: this.parseIconHtml(row[6]), model: get(7),
+          manualUrl: get(8), extraInfo: get(9)
+        };
+      },
+
+      parseGvizTable(table) {
+        if (!table || !Array.isArray(table.rows)) return [];
+        const items = [];
+        table.rows.forEach((r, idx) => {
+          const cells = (r.c || []).map(c => (c && c.v != null ? String(c.v) : ''));
+          const mapped = this.mapRowToItem(cells, idx + 2);
+          if (mapped && mapped.item !== '品項' && mapped.item !== '名稱') items.push(mapped);
+        });
+        return items;
+      },
+
+      parseCsvText(csvText) {
+        const rows = [];
+        let cur = '', row = [], inQuotes = false;
+        for (let i = 0; i < csvText.length; i++) {
+          const ch = csvText[i];
+          if (inQuotes) {
+            if (ch === '"' && csvText[i + 1] === '"') { cur += '"'; i++; }
+            else if (ch === '"') inQuotes = false;
+            else cur += ch;
+          } else {
+            if (ch === '"') inQuotes = true;
+            else if (ch === ',') { row.push(cur); cur = ''; }
+            else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+            else if (ch !== '\r') cur += ch;
+          }
+        }
+        if (cur.length || row.length) { row.push(cur); rows.push(row); }
+        return rows.slice(1).map((cols, idx) => this.mapRowToItem(cols, idx + 2)).filter(Boolean);
+      },
+
+      fetchViaJsonp() {
+        return new Promise((resolve, reject) => {
+          const cbName = `__avGvizCb_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+          const script = document.createElement('script');
+          const cleanup = () => { clearTimeout(timer); delete window[cbName]; script.remove(); };
+          const timer = setTimeout(() => { cleanup(); reject(new Error('JSONP timeout')); }, Config.TIMEOUT_MS);
+          window[cbName] = (resp) => { cleanup(); resp?.table ? resolve(this.parseGvizTable(resp.table)) : reject(new Error('Invalid JSONP')); };
+          script.onerror = () => { cleanup(); reject(new Error('JSONP error')); };
+          script.src = this.buildSheetUrl('json', cbName);
+          document.head.appendChild(script);
+        });
+      },
+
+      async fetchFromSheet() {
+        try { const items = await this.fetchViaJsonp(); if (items.length) return { items, transport: 'JSONP' }; } catch {}
+        try {
+          const text = await this.fetchText(this.buildSheetUrl('json'));
+          const match = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*?)\);?\s*$/);
+          const items = match ? this.parseGvizTable(JSON.parse(match[1]).table) : [];
+          if (items.length) return { items, transport: 'GViz' };
+        } catch {}
+        const items = this.parseCsvText(await this.fetchText(this.buildSheetUrl('csv')));
+        if (items.length) return { items, transport: 'CSV' };
+        throw new Error('試算表無有效資料');
+      },
+
+      async init(isManual = false) {
+        const sourceLink = document.getElementById('sourceCatalogLink');
+        if (sourceLink) sourceLink.href = Config.SOURCE_APP_URL;
+        if (this.isSyncing) return;
+        this.isSyncing = true;
+        UIController.setUnifiedSyncStatus('loading', '同步中');
+        try {
+          const { items, transport } = await this.fetchFromSheet();
+          AppState.catalog = items;
+          UIController.setUnifiedSyncStatus('live', `已同步 (${items.length})`);
+          UIController.setUnifiedSyncDetail(`已透過 ${transport} 同步 DragManage 試算表（共 ${items.length} 項，點擊重新同步）`);
+          if (isManual && window.FirestoreBridge?.ready) {
+            CloudService.fetchCustomEquipment(false);
+            DeviceSpecService.loadAll();
+          }
+          SidebarController.render();
+          LayerController.render();
+          if (isManual) UIController.showToast(`已從 DragManage 同步 ${items.length} 項器材`);
+        } catch (err) {
+          console.warn('DragManage 同步失敗，啟用內建範例清冊：', err);
+          if (!AppState.catalog.length) AppState.catalog = Config.FALLBACK_ITEMS.map(i => ({ ...i }));
+          UIController.setUnifiedSyncStatus('offline', `範例 (${AppState.catalog.length})`);
+          UIController.setUnifiedSyncDetail('目前無法連線至 DragManage 試算表，暫以內建範例顯示（點擊重試）');
+          SidebarController.render();
+          LayerController.render();
+          if (isManual) UIController.showToast('試算表連線失敗，維持目前清單');
+        } finally {
+          this.isSyncing = false;
+        }
+      },
+
+      getAllCatalogItems: () => [...AppState.catalog, ...AppState.customCatalog],
+      getSourceKey: (item) => item.customKey || `row_${item.rowNumber}`
+    };
+
+    /* ============================================================================
+     * PlanManager：多方案管理、自動儲存與文字／JSON／PNG 匯出
+     * ============================================================================ */
+    const PlanManager = {
+      cloudAutoSaveTimer: null,
+
+      createEmptyPlanObj(name = '新配置方案', author = '') {
+        return {
+          id: Utils.uid('plan'), name, author, schemaVersion: 1,
+          cloudId: null, revision: 0, isLocked: false,
+          updatedAt: new Date().toISOString(),
+          nodes: [], cables: [], zones: [], notes: []
+        };
+      },
+
+      getCurrentPlan() {
+        return AppState.plans.find(p => p.id === AppState.currentPlanId) || AppState.plans[0];
+      },
+
+      refreshWorkspace({ tabs = false, canvas = true, sidebar = true, layers = true, save = true, skipCloud = false } = {}) {
+        if (tabs) this.renderPlanTabs();
+        if (canvas) CanvasController.renderAll();
+        if (sidebar) SidebarController.render();
+        if (layers) LayerController.render();
+        if (save) this.saveToStorage(skipCloud);
+      },
+
+      init() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(Config.STORAGE_KEY) || 'null');
+          if (parsed && Array.isArray(parsed.plans) && parsed.plans.length) {
+            AppState.plans = parsed.plans.slice(0, Config.MAX_PLANS).map(p => this.normalizePlan(p));
+            AppState.currentPlanId = AppState.plans.some(p => p.id === parsed.currentPlanId) ? parsed.currentPlanId : AppState.plans[0].id;
+          }
+          if (parsed && Array.isArray(parsed.customCatalog)) AppState.customCatalog = parsed.customCatalog;
+        } catch (e) { console.warn('讀取本機方案失敗：', e); }
+
+        if (!AppState.plans.length) {
+          const initial = this.createEmptyPlanObj('方案 A：空白規劃畫布');
+          AppState.plans = [initial];
+          AppState.currentPlanId = initial.id;
+        }
+        this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: false });
+        this.setAutoSaveIndicator(this.getCurrentPlan()?.cloudId ? '雲端已自動儲存' : '本機已自動儲存', false);
+      },
+
+      normalizePlan(raw) {
+        const src = raw && typeof raw === 'object' ? raw : {};
+        const toList = (v) => Array.isArray(v) ? v : (v && typeof v === 'object' ? Object.values(v) : []);
+        const toNum = (v, fb) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : fb);
+
+        return {
+          id: src.id || Utils.uid('plan'),
+          name: String(src.name || '未命名方案').trim() || '未命名方案',
+          author: String(src.author || ''),
+          schemaVersion: Number(src.schemaVersion) || 1,
+          cloudId: src.cloudId || null,
+          revision: Number(src.revision) || 0,
+          isLocked: Boolean(src.isLocked),
+          updatedAt: src.updatedAt || new Date().toISOString(),
+          nodes: toList(src.nodes).filter(Boolean).map((n, idx) => ({
+            id: String(n.id || Utils.uid(`node_${idx}`)),
+            sourceKey: n.sourceKey != null ? String(n.sourceKey) : null,
+            isCustom: Boolean(n.isCustom || String(n.sourceKey || '').startsWith('custom_')),
+            alias: String(n.alias || n.item || '未命名器材'),
+            item: String(n.item || n.alias || '未命名器材'),
+            category: String(n.category || '未分類').trim() || '未分類',
+            location: String(n.location || ''),
+            status: String(n.status || '正常'),
+            model: String(n.model || ''),
+            manualUrl: String(n.manualUrl || ''),
+            note: String(n.note || ''),
+            iconHtml: String(n.iconHtml || '<span class="material-icons">devices</span>'),
+            x: toNum(n.x, 240 + (idx % 5) * 110),
+            y: toNum(n.y, 180 + Math.floor(idx / 5) * 110)
+          })),
+          cables: toList(src.cables).filter(c => c && c.from && c.to).map((c, idx) => ({
+            id: String(c.id || Utils.uid(`cable_${idx}`)),
+            from: String(c.from),
+            to: String(c.to),
+            type: Config.CABLE_TYPES[c.type] ? c.type : 'audio',
+            note: String(c.note || ''),
+            startAngle: typeof c.startAngle === 'number' && Number.isFinite(c.startAngle) ? c.startAngle : null,
+            endAngle: typeof c.endAngle === 'number' && Number.isFinite(c.endAngle) ? c.endAngle : null
+          })),
+          zones: toList(src.zones).filter(Boolean).map((z, idx) => ({
+            id: String(z.id || Utils.uid(`zone_${idx}`)),
+            label: String(z.label || '場地區域'),
+            x: toNum(z.x, 120 + idx * 40),
+            y: toNum(z.y, 120 + idx * 40),
+            w: Math.max(120, toNum(z.w, 240)),
+            h: Math.max(90, toNum(z.h, 160))
+          })),
+          notes: toList(src.notes).filter(Boolean).map((nt, idx) => ({
+            id: String(nt.id || Utils.uid(`note_${idx}`)),
+            title: String(nt.title ?? '討論便利貼'),
+            text: String(nt.text || ''),
+            collapsed: Boolean(nt.collapsed),
+            x: toNum(nt.x, 200 + idx * 30),
+            y: toNum(nt.y, 200 + idx * 30)
+          }))
+        };
+      },
+
+      setAutoSaveIndicator(text, isPending = false) {
+        UIController.setUnifiedSaveStatus(text, isPending);
+      },
+
+      saveToStorage(skipCloudAutoSave = false) {
+        const plan = this.getCurrentPlan();
+        if (plan) plan.updatedAt = new Date().toISOString();
+        try {
+          localStorage.setItem(Config.STORAGE_KEY, JSON.stringify({
+            plans: AppState.plans,
+            currentPlanId: AppState.currentPlanId,
+            customCatalog: AppState.customCatalog
+          }));
+        } catch (e) { console.warn('寫入 localStorage 失敗：', e); }
+
+        if (!skipCloudAutoSave && plan?.cloudId && !plan.isLocked && window.FirestoreBridge?.ready) {
+          this.setAutoSaveIndicator('雲端儲存中...', true);
+          clearTimeout(this.cloudAutoSaveTimer);
+          const targetPlanId = plan.id;
+          this.cloudAutoSaveTimer = setTimeout(() => {
+            const target = AppState.plans.find(p => p.id === targetPlanId);
+            if (target?.cloudId && !target.isLocked) CloudService.autoSavePlan(target);
+          }, 1500);
+        } else {
+          this.setAutoSaveIndicator(plan?.cloudId ? (plan.isLocked ? '定案已鎖定' : '雲端已自動儲存') : '本機已自動儲存', false);
+        }
+      },
+
+      canOpenMorePlans() {
+        if (AppState.plans.length >= Config.MAX_PLANS) {
+          UIController.showToast(`同時開啟方案已達上限 (${Config.MAX_PLANS} 個)，請先關閉舊分頁`);
+          return false;
+        }
+        return true;
+      },
+
+      createNewPlan() {
+        if (!this.canOpenMorePlans()) return;
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        const used = new Set(AppState.plans.map(p => p.name));
+        const tag = letters[AppState.plans.length] || (AppState.plans.length + 1);
+        let candidate = `方案 ${tag}：空白規劃畫布`, n = 1;
+        while (used.has(candidate)) candidate = `方案 ${tag} (${++n})`;
+        const plan = this.createEmptyPlanObj(candidate);
+        AppState.plans.push(plan);
+        this.switchPlan(plan.id, { fitView: false });
+        UIController.showToast(`已建立新分頁：${plan.name}`);
+      },
+
+      duplicateCurrentPlan() {
+        UIController.closeAllDropdowns();
+        if (!this.canOpenMorePlans()) return;
+        const cur = this.getCurrentPlan();
+        if (!cur) return;
+        const copy = {
+          ...JSON.parse(JSON.stringify(cur)),
+          id: Utils.uid('plan'), name: `${cur.name} (對照)`,
+          cloudId: null, revision: 0, isLocked: false, updatedAt: new Date().toISOString()
+        };
+        AppState.plans.push(copy);
+        this.switchPlan(copy.id);
+        UIController.showToast(`已複製對照提案：${copy.name}`);
+      },
+
+      switchPlan(planId, { fitView = true, resetLayers = false } = {}) {
+        if (!AppState.plans.some(p => p.id === planId)) return;
+        AppState.currentPlanId = planId;
+        AppState.canvas.selectedEntity = null;
+        AppState.canvas.radialMenuNodeId = null;
+        if (resetLayers) {
+          AppState.canvas.hiddenEquipmentCategories.clear();
+          AppState.canvas.visibleCableTypes = new Set(Object.keys(Config.CABLE_TYPES));
+          AppState.canvas.showZones = true;
+          AppState.canvas.showNotes = true;
+        }
+        InspectorController.close();
+        UIController.closeAllDropdowns();
+        this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: true, skipCloud: true });
+        if (fitView) requestAnimationFrame(() => CanvasController.fitToContent());
+      },
+
+      closePlanTab(planId, event) {
+        if (event) event.stopPropagation();
+        if (AppState.plans.length <= 1) return UIController.showToast('至少需保留 1 個方案分頁');
+        const idx = AppState.plans.findIndex(p => p.id === planId);
+        if (idx === -1) return;
+        const removed = AppState.plans.splice(idx, 1)[0];
+        if (AppState.currentPlanId === planId) {
+          this.switchPlan(AppState.plans[Math.max(0, idx - 1)].id);
+        } else {
+          this.refreshWorkspace({ tabs: true, canvas: false, sidebar: false, layers: false, save: true, skipCloud: true });
+        }
+        UIController.showToast(`已關閉分頁：${removed.name}`);
+      },
+
+      clearCurrentCanvas() {
+        UIController.closeAllDropdowns();
+        const plan = this.getCurrentPlan();
+        if (!plan) return;
+        if (plan.isLocked) return UIController.showToast('此方案已鎖定定案，無法清空');
+        plan.nodes = []; plan.cables = []; plan.zones = []; plan.notes = [];
+        AppState.canvas.selectedEntity = null;
+        AppState.canvas.radialMenuNodeId = null;
+        InspectorController.close();
+        this.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
+        UIController.showToast('已清空目前畫布並歸還全部器材');
+      },
+
+      renderPlanTabs() {
+        const container = document.getElementById('planTabsContainer');
+        const dropdownWrap = document.getElementById('planDropdownWrapper');
+        const addBtn = document.getElementById('addPlanBtn');
+        const count = AppState.plans.length;
+        const useDropdown = count > Config.TAB_COLLAPSE_THRESHOLD;
+
+        if (addBtn) {
+          const isMax = count >= Config.MAX_PLANS;
+          addBtn.classList.toggle('opacity-40', isMax);
+          addBtn.title = isMax ? `已達上限 (${Config.MAX_PLANS} 個方案)` : `建立新配置方案（空白畫布，目前 ${count}/${Config.MAX_PLANS}）`;
+        }
+
+        const badgeOf = (plan, isActive) => plan.isLocked
+          ? `<span class="material-icons icon-xs shrink-0 ${isActive ? 'text-amber-400' : 'text-amber-500'}">lock</span>`
+          : (plan.cloudId ? `<span class="material-icons icon-xs shrink-0 ${isActive ? 'text-indigo-300' : 'text-indigo-500'}">cloud_done</span>` : '');
+
+        if (useDropdown) {
+          container.classList.add('hidden');
+          dropdownWrap.classList.remove('hidden');
+          document.getElementById('planSwitcherLabel').textContent = this.getCurrentPlan()?.name || '方案';
+          document.getElementById('planSwitcherCount').textContent = `${count}/${Config.MAX_PLANS}`;
+          document.getElementById('planSwitcherMenu').innerHTML = AppState.plans.map(plan => {
+            const active = plan.id === AppState.currentPlanId;
+            return `
+              <div class="flex items-center justify-between gap-1 px-2.5 py-1 hover:bg-slate-50 ${active ? 'bg-slate-100/90 font-semibold text-slate-900' : 'text-slate-600'}">
+                <button type="button" onclick="PlanManager.switchPlan('${plan.id}')" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-1 pl-1 cursor-pointer">
+                  ${badgeOf(plan, false)}<span class="truncate">${UIController.escapeHtml(plan.name)}</span>
+                </button>
+                <button type="button" onclick="PlanManager.closePlanTab('${plan.id}', event)" title="關閉此分頁"
+                  class="w-5 h-5 rounded-md hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0 cursor-pointer">
+                  <span class="material-icons icon-xs">close</span>
+                </button>
+              </div>`;
+          }).join('');
+        } else {
+          dropdownWrap.classList.add('hidden');
+          container.classList.remove('hidden');
+          container.innerHTML = AppState.plans.map(plan => {
+            const active = plan.id === AppState.currentPlanId;
+            return `
+              <div title="${UIController.escapeHtml(plan.name)}${plan.author ? ' · ' + UIController.escapeHtml(plan.author) : ''}${plan.cloudId ? ' (已同步雲端)' : ''}"
+                class="shrink-0 max-w-[240px] pl-3 pr-1.5 py-1 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-all ${active ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'}">
+                <button type="button" onclick="PlanManager.switchPlan('${plan.id}')" class="inline-flex items-center gap-1 min-w-0 cursor-pointer">
+                  ${badgeOf(plan, active)}<span class="truncate">${UIController.escapeHtml(plan.name)}</span>
+                </button>
+                <button type="button" onclick="PlanManager.closePlanTab('${plan.id}', event)" title="關閉此分頁"
+                  class="w-4 h-4 rounded-md inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer ${active ? 'text-slate-300 hover:text-white hover:bg-white/15' : 'text-slate-400 hover:text-slate-800 hover:bg-slate-300/60'}">
+                  <span class="material-icons icon-xs">close</span>
+                </button>
+              </div>`;
+          }).join('');
+        }
+      },
+
+      openSaveModal() {
+        UIController.closeAllDropdowns();
+        const plan = this.getCurrentPlan();
+        if (!plan) return;
+        document.getElementById('savePlanNameInput').value = plan.name || '';
+        document.getElementById('savePlanAuthorInput').value = plan.author || '';
+        document.getElementById('savePlanCloudLabel').textContent = plan.cloudId ? '更新雲端' : '存入雲端';
+        UIController.openModal('savePlanModal');
+        setTimeout(() => document.getElementById('savePlanNameInput')?.focus(), 50);
+      },
+
+      async commitSaveModal(target) {
+        const plan = this.getCurrentPlan();
+        if (!plan) return;
+        const name = document.getElementById('savePlanNameInput').value.trim();
+        if (!name) return UIController.showToast('請輸入方案名稱');
+        plan.name = name;
+        plan.author = document.getElementById('savePlanAuthorInput').value.trim();
+        this.renderPlanTabs();
+        this.saveToStorage(true);
+        UIController.closeModal('savePlanModal');
+        if (target === 'json') this.exportJsonFile();
+        else if (target === 'cloud') await CloudService.saveCurrentPlanToCloud();
+      },
+
+      getEntityLabel(plan, entityId) {
+        if (!plan || !entityId) return '?';
+        const node = plan.nodes.find(n => n.id === entityId);
+        if (node) return node.alias || node.item || '?';
+        const note = plan.notes.find(n => n.id === entityId);
+        return note ? `便利貼：${String(note.title ?? '討論便利貼').trim() || '討論便利貼'}` : '?';
+      },
+
+      generateSummaryText() {
+        const plan = this.getCurrentPlan();
+        if (!plan) return '';
+        const lines = [
+          `【AV 系統配置提案】${plan.name}`,
+          ...(plan.author ? [`提案人：${plan.author}`] : []),
+          `更新時間：${new Date(plan.updatedAt || Date.now()).toLocaleString('zh-TW')}`,
+          `統計：器材 ${plan.nodes.length} 項｜訊號線 ${plan.cables.length} 條｜區域 ${plan.zones.length} 個｜備註 ${plan.notes.length} 則`,
+          '', '--- 器材配置清單 ---',
+          ...(plan.nodes.length
+            ? plan.nodes.map((n, i) => `${i + 1}. ${n.alias}（${n.item}）${[n.category, n.model, n.location].filter(Boolean).length ? ' - ' + [n.category, n.model, n.location].filter(Boolean).join(' / ') : ''}`)
+            : ['（尚未放置器材）']),
+          '', '--- 訊號連線表 ---',
+          ...(plan.cables.length
+            ? plan.cables.map((c, i) => `${i + 1}. [${(Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio).shortLabel}] ${this.getEntityLabel(plan, c.from)} → ${this.getEntityLabel(plan, c.to)}${c.note ? `（${c.note}）` : ''}`)
+            : ['（尚未建立連線）'])
+        ];
+        if (plan.notes.length) {
+          lines.push('', '--- 討論便利貼 ---', ...plan.notes.map((nt, i) => `${i + 1}. 【${String(nt.title ?? '討論便利貼').trim() || '討論便利貼'}】${String(nt.text || '').replace(/\n/g, ' ').trim() || '（無內容）'}`));
+        }
+        return lines.join('\n');
+      },
+
+      async copySummaryToClipboard() {
+        const el = document.getElementById('planSummaryText');
+        if (!el) return;
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(el.value);
+            return UIController.showToast('已複製討論摘要至剪貼簿');
+          }
+        } catch {}
+        el.select();
+        el.setSelectionRange(0, 99999);
+        UIController.showToast(document.execCommand('copy') ? '已複製討論摘要至剪貼簿' : '複製失敗，請手動選取文字複製');
+      },
+
+      downloadUrl(url, filename) {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      },
+
+      exportJsonFile() {
+        const plan = this.getCurrentPlan();
+        if (!plan) return;
+        const url = URL.createObjectURL(new Blob([JSON.stringify(CloudService.sanitizePlanPayload(plan), null, 2)], { type: 'application/json' }));
+        this.downloadUrl(url, `${plan.name.replace(/[\\/:*?"<>|]/g, '_')}.json`);
+        URL.revokeObjectURL(url);
+        UIController.showToast(`已匯出配置檔：${plan.name}.json`);
+      },
+
+      importJsonFile(event) {
+        const file = event.target.files?.[0];
+        event.target.value = '';
+        if (!file || !this.canOpenMorePlans()) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const raw = JSON.parse(reader.result);
+            if (!raw || !Array.isArray(raw.nodes) || !Array.isArray(raw.cables)) throw new Error('格式不符');
+            const imported = this.normalizePlan({ ...raw, id: Utils.uid('plan'), cloudId: null, revision: 0, isLocked: false });
+            AppState.plans.push(imported);
+            UIController.closeModal('cloudPlansModal');
+            UIController.closeModal('shareModal');
+            this.switchPlan(imported.id, { fitView: true, resetLayers: true });
+            UIController.showToast(`已於新分頁匯入方案：${imported.name}`);
+          } catch {
+            UIController.showToast('匯入失敗：請確認為有效的方案 JSON 檔案');
+          }
+        };
+        reader.readAsText(file);
+      },
+
+      exportPngImage() {
+        UIController.closeAllDropdowns();
+        const plan = this.getCurrentPlan();
+        if (!plan) return;
+
+        const { visibleNodes, visibleEndpointMap, visibleCables, angleMap } = CanvasController.getVisibleGraph(plan);
+        const visibleZones = AppState.canvas.showZones ? plan.zones : [];
+        const visibleNotes = AppState.canvas.showNotes ? plan.notes : [];
+        if (!visibleNodes.length && !visibleZones.length && !visibleNotes.length) {
+          return UIController.showToast('目前畫布沒有可見項目可匯出');
+        }
+
+        const R = Config.NODE_RADIUS;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const expand = (x1, y1, x2, y2) => { minX = Math.min(minX, x1); minY = Math.min(minY, y1); maxX = Math.max(maxX, x2); maxY = Math.max(maxY, y2); };
+        visibleZones.forEach(z => expand(z.x, z.y, z.x + z.w, z.y + z.h));
+        visibleNodes.forEach(n => expand(n.x - R - 12, n.y - R - 12, n.x + R + 12, n.y + R + 12));
+        visibleNotes.forEach(nt => expand(nt.x, nt.y, nt.x + (nt.collapsed ? 36 : 192), nt.y + (nt.collapsed ? 36 : 115)));
+
+        const pad = 70, headerH = 68;
+        const width = Math.max(760, Math.ceil(maxX - minX + pad * 2));
+        const height = Math.max(480, Math.ceil(maxY - minY + pad * 2 + headerH));
+        const offsetX = pad - minX, offsetY = pad + headerH - minY;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width * 2;
+        canvas.height = height * 2;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(2, 2);
+
+        // 背景與標題列
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, width, height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, headerH);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.beginPath(); ctx.moveTo(0, headerH); ctx.lineTo(width, headerH); ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 18px "Noto Sans TC", "Inter", sans-serif';
+        ctx.fillText(plan.name, 24, 30);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px "Noto Sans TC", "Inter", sans-serif';
+        ctx.fillText(`${plan.author ? '提案人：' + plan.author + ' · ' : ''}器材 ${visibleNodes.length} 項 · 連線 ${visibleCables.length} 條 · ${new Date().toLocaleDateString('zh-TW')}`, 24, 52);
+
+        // 右上圖例
+        let lx = width - 24;
+        Object.values(Config.CABLE_TYPES).reverse().forEach(info => {
+          lx -= ctx.measureText(info.shortLabel).width;
+          ctx.fillStyle = '#334155';
+          ctx.fillText(info.shortLabel, lx, 38);
+          lx -= 24;
+          ctx.strokeStyle = info.color;
+          ctx.lineWidth = 3;
+          ctx.setLineDash(info.dash ? info.dash.split(',').map(Number) : []);
+          ctx.beginPath(); ctx.moveTo(lx, 34); ctx.lineTo(lx + 18, 34); ctx.stroke();
+          ctx.setLineDash([]);
+          lx -= 16;
+        });
+
+        // 區域框
+        visibleZones.forEach(z => {
+          const zx = z.x + offsetX, zy = z.y + offsetY;
+          ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
+          ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.roundRect(zx, zy, z.w, z.h, 14); ctx.fill(); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = '#475569'; ctx.font = 'bold 12px "Noto Sans TC", sans-serif';
+          ctx.fillText(z.label || '場地區域', zx + 12, zy + 22);
+        });
+
+        // 訊號線
+        visibleCables.forEach(c => {
+          const fromE = visibleEndpointMap.get(c.from), toE = visibleEndpointMap.get(c.to);
+          if (!fromE || !toE) return;
+          const { startAngle, endAngle } = angleMap.get(c.id) || { startAngle: 0, endAngle: Math.PI };
+          const { sx, sy, ex, ey, c1x, c1y, c2x, c2y } = CanvasController.computeCableGeometry(fromE, toE, startAngle, endAngle, offsetX, offsetY);
+          const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
+          ctx.strokeStyle = style.color; ctx.lineWidth = 2.6;
+          ctx.setLineDash(style.dash ? style.dash.split(',').map(Number) : []);
+          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey); ctx.stroke();
+          ctx.setLineDash([]);
+          const ta = Math.atan2(ey - c2y, ex - c2x), hl = 9;
+          ctx.fillStyle = style.color;
+          ctx.beginPath();
+          ctx.moveTo(ex, ey);
+          ctx.lineTo(ex - hl * Math.cos(ta - 0.42), ey - hl * Math.sin(ta - 0.42));
+          ctx.lineTo(ex - hl * Math.cos(ta + 0.42), ey - hl * Math.sin(ta + 0.42));
+          ctx.closePath(); ctx.fill();
+        });
+
+        // 圓形器材節點（圖標同步放大 120% 至 22px）
+        visibleNodes.forEach(n => {
+          const nx = n.x + offsetX, ny = n.y + offsetY;
+          ctx.save();
+          ctx.shadowColor = 'rgba(15, 23, 42, 0.12)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath(); ctx.arc(nx, ny, R, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+
+          ctx.strokeStyle = Config.CATEGORY_COLORS[n.category] || '#334155'; ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.arc(nx, ny, R, 0, Math.PI * 2); ctx.stroke();
+
+          const iconLigature = (String(n.iconHtml || '').match(/>([^<]+)</)?.[1] || 'devices').trim();
+          ctx.fillStyle = '#334155'; ctx.font = '22px "Material Icons"';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(iconLigature, nx, ny - 10);
+
+          ctx.fillStyle = '#1e293b'; ctx.font = '600 10px "Noto Sans TC", sans-serif';
+          const label = String(n.alias || n.item || '').trim();
+          if (label.length <= 5) {
+            ctx.fillText(label, nx, ny + 12);
+          } else {
+            ctx.fillText(label.slice(0, 5), nx, ny + 8);
+            ctx.fillText(label.slice(5, 10) + (label.length > 10 ? '…' : ''), nx, ny + 19);
+          }
+          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        });
+
+        // 便利貼
+        visibleNotes.forEach(nt => {
+          const x = nt.x + offsetX, y = nt.y + offsetY;
+          ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.5;
+          if (nt.collapsed) {
+            ctx.beginPath(); ctx.roundRect(x, y, 36, 36, 10); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#78350f'; ctx.font = '18px "Material Icons"';
+            ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('sticky_note_2', x + 18, y + 18);
+            ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            return;
+          }
+          ctx.beginPath(); ctx.roundRect(x, y, 192, 108, 10); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = 'rgba(253, 230, 138, 0.75)';
+          ctx.beginPath(); ctx.roundRect(x, y, 192, 26, [10, 10, 0, 0]); ctx.fill();
+          ctx.fillStyle = '#78350f'; ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+          ctx.fillText(String(nt.title ?? '討論便利貼').slice(0, 14), x + 10, y + 17);
+          ctx.font = '12px "Noto Sans TC", sans-serif';
+          String(nt.text || '').split('\n').slice(0, 4).forEach((line, idx) => ctx.fillText(line.slice(0, 16), x + 10, y + 44 + idx * 17));
+        });
+
+        this.downloadUrl(canvas.toDataURL('image/png'), `${plan.name.replace(/[\\/:*?"<>|]/g, '_')}.png`);
+        UIController.showToast(`已匯出圖檔：${plan.name}.png`);
+      }
+    };
+
+    /* ============================================================================
+     * CloudService：Firestore (av-sandobx) 方案與額外器材口袋同步
+     * ============================================================================ */
+    const CloudService = {
+      CUSTOM_COLLECTION: 'custom_equipment',
+      HOLD_DELETE_MS: 3000,
+      cloudPlansCache: [],
+      selectedCloudIds: [],
+      pendingConflict: null,
+      holdDeleteTimer: null,
+      holdDeleteRaf: null,
+      holdDeleteStart: 0,
+
+      sanitizeDocId(name) {
+        let id = String(name || '').trim().replace(/\//g, '／');
+        return (!id || id === '.' || id === '..') ? `未命名方案_${Date.now()}` : id.slice(0, 100);
+      },
+
+      sanitizePlanPayload(plan) {
+        return {
+          name: String(plan.name || '未命名方案').trim().slice(0, 100),
+          author: String(plan.author || ''),
+          schemaVersion: Number(plan.schemaVersion) || 1,
+          revision: Number(plan.revision) || 1,
+          isLocked: Boolean(plan.isLocked),
+          updatedAt: new Date().toISOString(),
+          nodes: (plan.nodes || []).map(n => ({
+            id: String(n.id), sourceKey: n.sourceKey ? String(n.sourceKey) : null,
+            isCustom: Boolean(n.isCustom || String(n.sourceKey || '').startsWith('custom_')),
+            alias: String(n.alias || ''), item: String(n.item || ''), category: String(n.category || '未分類'),
+            location: String(n.location || ''), status: String(n.status || '正常'),
+            model: String(n.model || ''), manualUrl: String(n.manualUrl || ''), note: String(n.note || ''),
+            iconHtml: String(n.iconHtml || '<span class="material-icons">devices</span>'),
+            x: Math.round(Number(n.x) || 0), y: Math.round(Number(n.y) || 0)
+          })),
+          cables: (plan.cables || []).map(c => ({
+            id: String(c.id), from: String(c.from), to: String(c.to),
+            type: String(c.type || 'audio'), note: String(c.note || ''),
+            startAngle: typeof c.startAngle === 'number' ? Number(c.startAngle.toFixed(4)) : null,
+            endAngle: typeof c.endAngle === 'number' ? Number(c.endAngle.toFixed(4)) : null
+          })),
+          zones: (plan.zones || []).map(z => ({
+            id: String(z.id), label: String(z.label || '場地區域'),
+            x: Math.round(Number(z.x) || 0), y: Math.round(Number(z.y) || 0),
+            w: Math.round(Number(z.w) || 240), h: Math.round(Number(z.h) || 160)
+          })),
+          notes: (plan.notes || []).map(nt => ({
+            id: String(nt.id), title: String(nt.title ?? '討論便利貼'), text: String(nt.text || ''),
+            collapsed: Boolean(nt.collapsed), x: Math.round(Number(nt.x) || 0), y: Math.round(Number(nt.y) || 0)
+          }))
+        };
+      },
+
+      ensureReady() {
+        if (window.FirestoreBridge?.ready) return true;
+        UIController.showToast('Firebase 尚在初始化或連線失敗，請稍候再試');
+        return false;
+      },
+
+      onFirestoreReady(fn) {
+        if (window.FirestoreBridge?.ready) fn();
+        else window.addEventListener('firestore-ready', () => { if (window.FirestoreBridge?.ready) fn(); }, { once: true });
+      },
+
+      async openCloudModal() {
+        UIController.closeAllDropdowns();
+        this.selectedCloudIds = [];
+        this.cancelHoldDelete();
+        UIController.openModal('cloudPlansModal');
+        this.updateCloudFooter();
+        await this.fetchCloudPlans(false);
+      },
+
+      async fetchCloudPlans(showToast = false) {
+        const listEl = document.getElementById('cloudPlansList');
+        if (!this.ensureReady()) {
+          if (listEl) listEl.innerHTML = '<div class="py-10 text-center text-rose-500">無法連線至 Firestore (av-sandobx)</div>';
+          return;
+        }
+        if (listEl) listEl.innerHTML = '<div class="py-10 text-center text-slate-400">正在讀取雲端方案庫...</div>';
+        try {
+          const { db, collection, getDocs } = window.FirestoreBridge;
+          const snap = await getDocs(collection(db, 'plans'));
+          const items = [];
+          snap.forEach(docSnap => items.push({ cloudId: docSnap.id, ...docSnap.data() }));
+          items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+          this.cloudPlansCache = items;
+          const validIds = new Set(items.map(i => i.cloudId));
+          this.selectedCloudIds = this.selectedCloudIds.filter(id => validIds.has(id));
+          this.renderCloudList();
+          this.updateCloudFooter();
+          if (showToast) UIController.showToast(`已更新雲端清單（共 ${items.length} 份方案）`);
+        } catch (err) {
+          console.error('讀取雲端方案失敗：', err);
+          if (listEl) listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-50 text-rose-700 leading-relaxed">讀取雲端方案失敗（${UIController.escapeHtml(err.message || '權限或網路異常')}）。請確認 Firestore 安全規則已允許讀取 <code>plans</code> 集合。</div>`;
+        }
+      },
+
+      toggleSelectCloudPlan(cloudId, event) {
+        if (event) event.stopPropagation();
+        const idx = this.selectedCloudIds.indexOf(cloudId);
+        if (idx >= 0) this.selectedCloudIds.splice(idx, 1);
+        else this.selectedCloudIds.push(cloudId);
+        this.renderCloudList();
+        this.updateCloudFooter();
+      },
+
+      updateCloudFooter() {
+        const count = this.selectedCloudIds.length;
+        document.getElementById('cloudDeleteHoldBtn').disabled = count === 0;
+        if (!this.holdDeleteTimer) document.getElementById('cloudDeleteHoldLabel').textContent = count ? `按住刪除 (${count})` : '按住刪除';
+        document.getElementById('cloudLoadSelectedBtn').disabled = count === 0;
+        document.getElementById('cloudLoadSelectedLabel').textContent = count ? `載入 (${count})` : '載入';
+      },
+
+      renderCloudList() {
+        const listEl = document.getElementById('cloudPlansList');
+        if (!listEl) return;
+        const kw = (document.getElementById('cloudSearchInput')?.value || '').trim().toLowerCase();
+        const filtered = this.cloudPlansCache.filter(item =>
+          !kw || String(item.name || item.cloudId).toLowerCase().includes(kw) || String(item.author || '').toLowerCase().includes(kw)
+        );
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="py-12 text-center text-slate-400">${this.cloudPlansCache.length ? '找不到符合關鍵字的雲端方案' : '雲端方案庫目前為空，可透過「儲存方案 → 存入雲端」上傳第一份提案'}</div>`;
+          return;
+        }
+        listEl.innerHTML = filtered.map(item => {
+          const isSelected = this.selectedCloudIds.includes(item.cloudId);
+          const opened = AppState.plans.some(p => p.cloudId === item.cloudId);
+          const timeStr = item.updatedAt ? new Date(item.updatedAt).toLocaleString('zh-TW', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+          const details = [`v${item.revision || 1}`, item.author ? `提案人：${item.author}` : '', `器材 ${(item.nodes || []).length} · 連線 ${(item.cables || []).length}`, timeStr, opened ? '已開啟' : ''].filter(Boolean).join(' · ');
+          return `
+            <div data-cloud-id="${UIController.escapeAttr(item.cloudId)}" onclick="CloudService.loadCloudPlanIntoNewTab(this.dataset.cloudId)" title="點擊直接載入此方案"
+              class="rounded-xl overflow-hidden flex items-stretch border transition-colors cursor-pointer ${isSelected ? 'bg-indigo-50/90 border-indigo-200 hover:bg-indigo-100/80' : 'bg-slate-50/90 border-slate-200/70 hover:bg-slate-100'}">
+              <div class="min-w-0 flex-1 px-3.5 py-2.5">
+                <div class="flex items-center gap-1.5">
+                  ${item.isLocked ? '<span class="material-icons icon-sm text-amber-500 shrink-0" title="已鎖定定案">lock</span>' : ''}
+                  <span class="font-bold text-slate-800 truncate">${UIController.escapeHtml(item.name || item.cloudId)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 mt-1 truncate">${UIController.escapeHtml(details)}</div>
+              </div>
+              <label onclick="event.stopPropagation()" title="勾選以批次載入或刪除" class="w-12 shrink-0 flex items-center justify-center hover:bg-black/5 transition-colors cursor-pointer">
+                <input type="checkbox" ${isSelected ? 'checked' : ''} data-cloud-id="${UIController.escapeAttr(item.cloudId)}"
+                  onchange="CloudService.toggleSelectCloudPlan(this.dataset.cloudId, event)" class="w-4 h-4 rounded accent-indigo-600 cursor-pointer">
+              </label>
+            </div>`;
+        }).join('');
+      },
+
+      async fetchAndNormalizePlan(cloudId) {
+        const { db, doc, getDoc } = window.FirestoreBridge;
+        const snap = await getDoc(doc(db, 'plans', cloudId));
+        return snap.exists() ? PlanManager.normalizePlan({ ...snap.data(), id: Utils.uid('plan'), cloudId: snap.id }) : null;
+      },
+
+      async loadSelectedCloudPlans() {
+        if (!this.selectedCloudIds.length || !this.ensureReady()) return;
+        const openCloudMap = new Map(AppState.plans.filter(p => p.cloudId).map(p => [p.cloudId, p]));
+        const alreadyOpenIds = [], newIds = [];
+        this.selectedCloudIds.forEach(cid => (openCloudMap.has(cid) ? alreadyOpenIds : newIds).push(cid));
+
+        const slots = Math.max(0, Config.MAX_PLANS - AppState.plans.length);
+        const allowedNewIds = newIds.slice(0, slots);
+        const deductedIds = newIds.slice(slots);
+        if (deductedIds.length) {
+          const deductedSet = new Set(deductedIds);
+          this.selectedCloudIds = this.selectedCloudIds.filter(id => !deductedSet.has(id));
+        }
+        if (!allowedNewIds.length && !alreadyOpenIds.length) {
+          this.renderCloudList();
+          this.updateCloudFooter();
+          return UIController.showToast(`同時開啟方案已達上限 (${Config.MAX_PLANS} 個)，已倒扣 ${deductedIds.length} 份勾選項目`);
+        }
+
+        let lastPlanId = null, loadedNewCount = 0;
+        for (const cloudId of allowedNewIds) {
+          try {
+            const newPlan = await this.fetchAndNormalizePlan(cloudId);
+            if (newPlan) { AppState.plans.push(newPlan); lastPlanId = newPlan.id; loadedNewCount++; }
+          } catch (err) { console.error(`載入雲端方案 ${cloudId} 失敗：`, err); }
+        }
+        if (!lastPlanId && alreadyOpenIds.length) lastPlanId = openCloudMap.get(alreadyOpenIds.at(-1))?.id || null;
+
+        this.selectedCloudIds = [];
+        UIController.closeModal('cloudPlansModal');
+        if (lastPlanId) PlanManager.switchPlan(lastPlanId, { fitView: true, resetLayers: true });
+        else PlanManager.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: true, skipCloud: true });
+
+        if (deductedIds.length) UIController.showToast(`已載入 ${loadedNewCount} 份新方案（受上限 ${Config.MAX_PLANS} 分頁限制，倒扣 ${deductedIds.length} 份）`);
+        else if (loadedNewCount) UIController.showToast(`已於新分頁載入 ${loadedNewCount} 份雲端方案`);
+        else if (alreadyOpenIds.length) UIController.showToast('所選方案均已開啟，已切換至對應分頁');
+      },
+
+      startHoldDelete(event) {
+        if (event) event.preventDefault();
+        if (!this.selectedCloudIds.length || this.holdDeleteTimer) return;
+        this.holdDeleteStart = performance.now();
+        const bar = document.getElementById('cloudDeleteHoldProgress');
+        const label = document.getElementById('cloudDeleteHoldLabel');
+        const tick = (now) => {
+          const elapsed = now - this.holdDeleteStart;
+          const ratio = Math.min(1, elapsed / this.HOLD_DELETE_MS);
+          if (bar) bar.style.width = `${ratio * 100}%`;
+          if (label) label.textContent = `持續按住 (${Math.max(0.1, (this.HOLD_DELETE_MS - elapsed) / 1000).toFixed(1)}s)`;
+          if (ratio < 1) this.holdDeleteRaf = requestAnimationFrame(tick);
+        };
+        this.holdDeleteRaf = requestAnimationFrame(tick);
+        this.holdDeleteTimer = setTimeout(() => { this.cancelHoldDelete(); this.deleteSelectedCloudPlans(); }, this.HOLD_DELETE_MS);
+      },
+
+      cancelHoldDelete() {
+        clearTimeout(this.holdDeleteTimer); this.holdDeleteTimer = null;
+        cancelAnimationFrame(this.holdDeleteRaf); this.holdDeleteRaf = null;
+        const bar = document.getElementById('cloudDeleteHoldProgress');
+        if (bar) bar.style.width = '0%';
+        this.updateCloudFooter();
+      },
+
+      async deleteSelectedCloudPlans() {
+        if (!this.selectedCloudIds.length || !this.ensureReady()) return;
+        const { db, doc, deleteDoc } = window.FirestoreBridge;
+        const cacheMap = new Map(this.cloudPlansCache.map(p => [p.cloudId, p]));
+        let deletedCount = 0, lockedSkipped = 0;
+        const deletedIds = new Set();
+
+        for (const cloudId of [...this.selectedCloudIds]) {
+          if (cacheMap.get(cloudId)?.isLocked) { lockedSkipped++; continue; }
+          try { await deleteDoc(doc(db, 'plans', cloudId)); deletedIds.add(cloudId); deletedCount++; }
+          catch (err) { console.error(`刪除雲端方案 ${cloudId} 失敗：`, err); }
+        }
+        if (deletedIds.size) {
+          this.cloudPlansCache = this.cloudPlansCache.filter(p => !deletedIds.has(p.cloudId));
+          this.selectedCloudIds = this.selectedCloudIds.filter(id => !deletedIds.has(id));
+          AppState.plans.forEach(p => { if (deletedIds.has(p.cloudId)) p.cloudId = null; });
+          PlanManager.renderPlanTabs();
+        }
+        this.renderCloudList();
+        this.updateCloudFooter();
+        if (deletedCount && lockedSkipped) UIController.showToast(`已刪除 ${deletedCount} 份雲端方案（略過 ${lockedSkipped} 份已鎖定定案）`);
+        else if (deletedCount) UIController.showToast(`已從雲端刪除 ${deletedCount} 份方案`);
+        else if (lockedSkipped) UIController.showToast('勾選的方案均已鎖定定案，無法刪除');
+        else UIController.showToast('刪除失敗，請確認連線或權限');
+      },
+
+      async loadCloudPlanIntoNewTab(cloudId) {
+        if (!cloudId) return;
+        const existing = AppState.plans.find(p => p.cloudId === cloudId);
+        if (existing) {
+          if (!existing.nodes.length && !existing.zones.length && !existing.notes.length && window.FirestoreBridge?.ready) {
+            try {
+              const refreshed = await this.fetchAndNormalizePlan(cloudId);
+              if (refreshed) Object.assign(existing, refreshed, { id: existing.id });
+            } catch {}
+          }
+          UIController.closeModal('cloudPlansModal');
+          PlanManager.switchPlan(existing.id, { fitView: true, resetLayers: true });
+          return UIController.showToast(`已切換至開啟中的分頁：${existing.name}`);
+        }
+        if (!PlanManager.canOpenMorePlans() || !this.ensureReady()) return;
+        try {
+          const newPlan = await this.fetchAndNormalizePlan(cloudId);
+          if (!newPlan) return UIController.showToast('找不到該雲端方案（可能已被移除）');
+          AppState.plans.push(newPlan);
+          UIController.closeModal('cloudPlansModal');
+          PlanManager.switchPlan(newPlan.id, { fitView: true, resetLayers: true });
+          UIController.showToast(`已於新分頁載入雲端方案：${newPlan.name}`);
+        } catch (err) {
+          console.error('載入雲端方案失敗：', err);
+          UIController.showToast('載入雲端方案失敗');
+        }
+      },
+
+      async saveCurrentPlanToCloud(forceOverwrite = false) {
+        if (!this.ensureReady()) return;
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan) return;
+        if (plan.isLocked) return UIController.showToast('此方案已鎖定定案，不可覆蓋');
+
+        const targetDocId = this.sanitizeDocId(plan.name);
+        const oldDocId = plan.cloudId;
+        const { db, doc, getDoc, setDoc, deleteDoc } = window.FirestoreBridge;
+        try {
+          PlanManager.setAutoSaveIndicator('雲端儲存中...', true);
+          const targetRef = doc(db, 'plans', targetDocId);
+          const remoteSnap = await getDoc(targetRef);
+
+          if (remoteSnap.exists() && !forceOverwrite) {
+            const remote = remoteSnap.data();
+            if (remote.isLocked) {
+              PlanManager.setAutoSaveIndicator('本機已自動儲存', false);
+              return UIController.showToast(`雲端同名方案「${targetDocId}」已鎖定定案，請更換名稱儲存`);
+            }
+            const isDifferentDoc = oldDocId !== targetDocId;
+            if (isDifferentDoc || Number(remote.revision || 0) > Number(plan.revision || 0)) {
+              this.pendingConflict = { planId: plan.id, targetDocId, remoteRev: remote.revision || 1 };
+              document.getElementById('cloudConflictMessage').textContent = isDifferentDoc
+                ? `雲端已存在同名檔案「${targetDocId}」（v${remote.revision || 1}）。您要另存為新名稱，還是直接覆蓋？`
+                : `雲端檔案「${targetDocId}」已被更新至 v${remote.revision || 1}（目前本機為 v${plan.revision || 0}）。直接儲存會覆蓋夥伴修改。`;
+              PlanManager.setAutoSaveIndicator('待確認衝突', false);
+              return UIController.openModal('cloudConflictModal');
+            }
+          }
+
+          plan.revision = (remoteSnap.exists() ? Number(remoteSnap.data().revision || 0) : Number(plan.revision || 0)) + 1;
+          await setDoc(targetRef, this.sanitizePlanPayload(plan));
+          if (oldDocId && oldDocId !== targetDocId) { try { await deleteDoc(doc(db, 'plans', oldDocId)); } catch {} }
+          plan.cloudId = targetDocId;
+          PlanManager.renderPlanTabs();
+          PlanManager.saveToStorage(true);
+          PlanManager.setAutoSaveIndicator('雲端已自動儲存', false);
+          UIController.showToast(`已存入雲端：${targetDocId} (v${plan.revision})`);
+        } catch (err) {
+          console.error('雲端存檔失敗：', err);
+          PlanManager.setAutoSaveIndicator('雲端存檔失敗', false);
+          UIController.showToast(`雲端存檔失敗：${err.message || '請檢查 Firestore 規則'}`);
+        }
+      },
+
+      async resolveConflict(action) {
+        UIController.closeModal('cloudConflictModal');
+        const info = this.pendingConflict;
+        this.pendingConflict = null;
+        const plan = info && AppState.plans.find(p => p.id === info.planId);
+        if (!plan) return;
+        if (action === 'overwrite') return this.saveCurrentPlanToCloud(true);
+        if (action === 'saveAsNew') {
+          let suffix = 1, candidate = `${plan.name} (副本)`;
+          const existingIds = new Set(this.cloudPlansCache.map(c => c.cloudId));
+          while (existingIds.has(this.sanitizeDocId(candidate))) candidate = `${plan.name} (副本 ${++suffix})`;
+          plan.name = candidate; plan.cloudId = null; plan.revision = 0;
+          PlanManager.renderPlanTabs();
+          await this.saveCurrentPlanToCloud(true);
+        }
+      },
+
+      async autoSavePlan(plan) {
+        if (!this.ensureReady() || !plan?.cloudId || plan.isLocked) return;
+        try {
+          const { db, doc, setDoc } = window.FirestoreBridge;
+          plan.revision = (Number(plan.revision) || 0) + 1;
+          await setDoc(doc(db, 'plans', plan.cloudId), this.sanitizePlanPayload(plan));
+          PlanManager.saveToStorage(true);
+          PlanManager.setAutoSaveIndicator('雲端已自動儲存', false);
+        } catch (err) {
+          console.warn('背景自動儲存至雲端失敗：', err);
+          PlanManager.setAutoSaveIndicator('本機已存 (雲端待同步)', false);
+        }
+      },
+
+      checkUrlPlanParam() {
+        const planId = new URLSearchParams(window.location.search).get('plan');
+        if (planId) this.onFirestoreReady(() => this.loadCloudPlanIntoNewTab(planId));
+      },
+
+      initCustomEquipmentSync() {
+        this.onFirestoreReady(() => this.fetchCustomEquipment(false));
+      },
+
+      async fetchCustomEquipment(showToast = false) {
+        if (!window.FirestoreBridge?.ready) {
+          if (showToast) UIController.showToast('Firebase 尚在初始化或連線失敗，暫顯示本機快取');
+          return;
+        }
+        try {
+          const { db, collection, getDocs } = window.FirestoreBridge;
+          const snap = await getDocs(collection(db, this.CUSTOM_COLLECTION));
+          const items = [];
+          snap.forEach(docSnap => {
+            const d = docSnap.data() || {};
+            items.push({
+              customKey: docSnap.id, rowNumber: null, isCustom: true,
+              item: d.item || d.alias || '額外器材', alias: d.alias || d.item || '額外器材',
+              category: d.category || '音控', location: d.location || '規劃新增',
+              status: d.status || '儲備', note: d.note || '自訂規劃器材',
+              iconHtml: d.iconHtml || '<span class="material-icons">devices</span>',
+              model: d.model || '', manualUrl: d.manualUrl || '', extraInfo: d.extraInfo || '',
+              createdAt: d.createdAt || ''
+            });
+          });
+          items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+          AppState.customCatalog = items;
+          PlanManager.saveToStorage(true);
+          SidebarController.render();
+          LayerController.render();
+          if (showToast) UIController.showToast(`已同步雲端額外器材口袋（共 ${items.length} 項）`);
+        } catch (err) {
+          console.error('讀取雲端額外器材失敗：', err);
+          if (showToast) UIController.showToast('讀取雲端額外器材失敗，維持本機快取');
+        }
+      },
+
+      async saveCustomEquipment(item) {
+        if (!window.FirestoreBridge?.ready) return false;
+        try {
+          const { db, doc, setDoc } = window.FirestoreBridge;
+          await setDoc(doc(db, this.CUSTOM_COLLECTION, String(item.customKey)), {
+            customKey: String(item.customKey), item: String(item.item || item.alias || ''),
+            alias: String(item.alias || item.item || ''), category: String(item.category || '音控'),
+            location: String(item.location || '規劃新增'), status: String(item.status || '儲備'),
+            note: String(item.note || '自訂規劃器材'), iconHtml: String(item.iconHtml || '<span class="material-icons">devices</span>'),
+            model: String(item.model || ''), manualUrl: String(item.manualUrl || ''), extraInfo: String(item.extraInfo || ''),
+            isCustom: true, createdAt: item.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString()
+          });
+          return true;
+        } catch (err) { console.error('儲存額外器材至 Firestore 失敗：', err); return false; }
+      },
+
+      async deleteCustomEquipment(customKey) {
+        if (!this.ensureReady() || !customKey) return false;
+        try {
+          const { db, doc, deleteDoc } = window.FirestoreBridge;
+          await deleteDoc(doc(db, this.CUSTOM_COLLECTION, customKey));
+          return true;
+        } catch (err) {
+          console.error('註銷雲端額外器材失敗：', err);
+          UIController.showToast(`雲端註銷失敗：${err.message || '請檢查 Firestore 規則'}`);
+          return false;
+        }
+      }
+    };
+
+    /* ============================================================================
+     * DeviceSpecService：器材接端性能建檔（Firestore: device_specs，同機種繼承）
+     * 本階段僅提供屬性面板防誤觸建檔與雲端讀寫，暫不介入畫布連線行為
+     * ============================================================================ */
+    const DeviceSpecService = {
+      COLLECTION_NAME: 'device_specs',
+      SCHEMA_VERSION: 1,
+
+      // 級聯選單字典（音訊 / 視訊 / 網路；未來可直接往後擴充細項）
+      SUB_OPTIONS: {
+        audio:   [ { v: '', t: '通用' }, { v: 'xlr', t: 'XLR' }, { v: '6.3mm', t: '6.3mm' }, { v: '3.5mm', t: '3.5mm' } ],
+        video:   [ { v: '', t: '通用' }, { v: 'hdmi', t: 'HDMI' }, { v: 'wifi', t: 'Wi-Fi' }, { v: 'ethernet', t: '乙太' } ],
+        network: [ { v: '', t: '通用' }, { v: 'wifi', t: 'Wi-Fi' }, { v: 'ethernet', t: '乙太' } ]
+      },
+      DIR_TEXT: { in: '輸入', out: '輸出', bi: '雙向' },
+      DOM_TEXT: { audio: '音訊', video: '視訊', network: '網路' },
+
+      // 防誤觸介面狀態（預設唯讀收合）
+      isEditing: false,
+      draftQty: 1, // 0 代表不限 (∞)
+      activeNodeId: null,
+      isSaving: false,
+
+      initSync() {
+        CloudService.onFirestoreReady(() => this.loadAll());
+      },
+
+      /**
+       * 依「廠牌型號 (model)」優先產生同機種共用的 Firestore 文件 ID；
+       * 若該器材無填寫型號，則退回使用「器材本名 (item)」
+       */
+      resolveSpecIdentity(node) {
+        const rawModel = String(node?.model || '').trim();
+        const rawItem = String(node?.item || node?.alias || '未命名器材').trim();
+        const displayName = (rawModel || rawItem).slice(0, 120);
+
+        let specKey = displayName
+          .toUpperCase()
+          .replace(/[\/\\#?\[\]]+/g, '_')
+          .replace(/\s+/g, '_')
+          .replace(/^\.+|\.+$/g, '')
+          .slice(0, 120);
+
+        if (!specKey) specKey = 'UNKNOWN_DEVICE';
+        return { specKey, displayName, isByModel: Boolean(rawModel) };
+      },
+
+      /**
+       * 預留給未來畫布行為查詢該節點接端規格的接口
+       */
+      getNodeSpec(node) {
+        if (!node) return null;
+        const { specKey } = this.resolveSpecIdentity(node);
+        return (AppState.deviceSpecsMap || {})[specKey] || null;
+      },
+
+      async loadAll() {
+        if (!window.FirestoreBridge?.ready) return;
+        try {
+          const { db, collection, getDocs } = window.FirestoreBridge;
+          const snap = await getDocs(collection(db, this.COLLECTION_NAME));
+          const nextMap = {};
+          snap.forEach(docSnap => {
+            const d = docSnap.data();
+            if (d && Array.isArray(d.ports)) {
+              nextMap[docSnap.id] = {
+                schemaVersion: Number(d.schemaVersion) || 1,
+                specKey: docSnap.id,
+                displayName: String(d.displayName || docSnap.id),
+                ports: d.ports.map(p => ({
+                  dir: String(p.dir || 'in'),
+                  domain: String(p.domain || 'audio'),
+                  sub: p.sub ? String(p.sub) : null,
+                  count: (p.count === null || p.count === undefined) ? null : Number(p.count)
+                })),
+                updatedAt: String(d.updatedAt || '')
+              };
+            }
+          });
+          AppState.deviceSpecsMap = nextMap;
+          if (this.activeNodeId && InspectorController.isOpen()) this.refreshInspectorSection();
+        } catch (err) {
+          console.error('[DeviceSpecService] 讀取 device_specs 失敗：', err);
+        }
+      },
+
+      async saveSpec(specKey, displayName, ports) {
+        const payload = {
+          schemaVersion: this.SCHEMA_VERSION,
+          specKey,
+          displayName: String(displayName || specKey).slice(0, 120),
+          ports: ports.map(p => ({
+            dir: String(p.dir),
+            domain: String(p.domain),
+            sub: p.sub ? String(p.sub) : null,
+            count: p.count === null ? null : Math.max(1, Math.min(99, Number(p.count) || 1))
+          })),
+          updatedAt: new Date().toISOString()
+        };
+
+        // 同步更新本地記憶體快取，同機種立即生效
+        AppState.deviceSpecsMap[specKey] = payload;
+
+        if (!window.FirestoreBridge?.ready) {
+          UIController.showToast('本機已暫存規格（尚未連線 Firestore）');
+          return;
+        }
+        try {
+          this.isSaving = true;
+          const { db, doc, setDoc } = window.FirestoreBridge;
+          await setDoc(doc(db, this.COLLECTION_NAME, specKey), payload);
+          UIController.showToast(`已儲存「${displayName}」接端規格至雲端`);
+        } catch (err) {
+          console.error('[DeviceSpecService] 寫入 device_specs 失敗：', err);
+          UIController.showToast('雲端儲存規格失敗，請確認 Firestore 安全規則已發布');
+        } finally {
+          this.isSaving = false;
+        }
+      },
+
+      resetEditorState(nodeId = null) {
+        this.isEditing = false;
+        this.draftQty = 1;
+        this.activeNodeId = nodeId;
+      },
+
+      renderInspectorSection(node) {
+        const { specKey, displayName, isByModel } = this.resolveSpecIdentity(node);
+        const spec = AppState.deviceSpecsMap[specKey];
+        const ports = Array.isArray(spec?.ports) ? spec.ports : [];
+        const safeKey = UIController.escapeAttr(specKey);
+        const safeName = UIController.escapeAttr(displayName);
+
+        const statusHtml = ports.length
+          ? `<span class="text-[11px] font-medium text-emerald-600">${ports.length} 組設定</span>`
+          : `<span class="text-[11px] text-slate-400">無限制</span>`;
+
+        const listHtml = !ports.length
+          ? `<div class="py-1.5 text-[11px] text-slate-400">尚未登記（維持自由拉線）</div>`
+          : ports.map((p, idx) => {
+              const subObj = (this.SUB_OPTIONS[p.domain] || []).find(s => s.v === (p.sub || ''));
+              const subLabel = subObj ? subObj.t : '通用';
+              const countLabel = p.count === null ? '∞' : `${p.count} 孔`;
+              const delBtn = this.isEditing
+                ? `<button type="button" onclick="DeviceSpecService.removePort('${safeKey}','${safeName}',${idx})" title="移除此接端"
+                     class="text-slate-400 hover:text-rose-600 flex items-center cursor-pointer">
+                     <span class="material-icons icon-sm">close</span>
+                   </button>`
+                : '';
+              return `
+                <div class="py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <span class="text-slate-700 truncate">
+                    <strong class="font-semibold text-slate-900">${this.DIR_TEXT[p.dir] || p.dir}</strong> · ${this.DOM_TEXT[p.domain] || p.domain} (${UIController.escapeHtml(subLabel)})
+                  </span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="font-mono text-slate-500">${countLabel}</span>
+                    ${delBtn}
+                  </div>
+                </div>`;
+            }).join('');
+
+        const toggleBtnCls = this.isEditing
+          ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 text-white text-[11px] font-medium transition-colors cursor-pointer shrink-0'
+          : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors cursor-pointer shrink-0';
+
+        return `
+          <div id="inspectorPortSpecSection" class="pt-3 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-slate-600">接端性能</span>
+                ${statusHtml}
+              </div>
+              <button type="button" onclick="DeviceSpecService.toggleEditor()" class="${toggleBtnCls}">
+                <span class="material-icons" style="font-size:13px;">${this.isEditing ? 'check' : 'tune'}</span>
+                <span>${this.isEditing ? '完成' : '設定'}</span>
+              </button>
+            </div>
+
+            <div class="divide-y divide-slate-100">${listHtml}</div>
+
+            <div class="${this.isEditing ? '' : 'hidden'} pt-2 mt-1 border-t border-dashed border-slate-200 space-y-1.5">
+              <div class="text-[10px] text-slate-400 truncate" title="同機種共用此份雲端接端規格">
+                共用鍵值：${isByModel ? '型號' : '本名'} · ${UIController.escapeHtml(displayName)}
+              </div>
+              <div class="flex items-center gap-1">
+                <select id="specSelDir" aria-label="訊號方向"
+                  class="px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-slate-500 cursor-pointer">
+                  <option value="in">輸入</option>
+                  <option value="out">輸出</option>
+                  <option value="bi">雙向</option>
+                </select>
+                <select id="specSelDomain" aria-label="訊號類型" onchange="DeviceSpecService.syncSubOptions()"
+                  class="px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-slate-500 cursor-pointer">
+                  <option value="audio">音訊</option>
+                  <option value="video">視訊</option>
+                  <option value="network">網路</option>
+                </select>
+                <select id="specSelSub" aria-label="細分選項"
+                  class="flex-1 min-w-0 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-slate-500 cursor-pointer">
+                  ${this.SUB_OPTIONS.audio.map(o => `<option value="${o.v}">${o.t}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="inline-flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden">
+                  <button type="button" onclick="DeviceSpecService.stepQty(-1)" class="w-6 h-7 hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">
+                    <span class="material-icons icon-sm">remove</span>
+                  </button>
+                  <span id="specQtyDisplay" class="w-8 text-center font-mono font-semibold text-slate-800 text-[11px] select-none">${this.draftQty === 0 ? '∞' : this.draftQty}</span>
+                  <button type="button" onclick="DeviceSpecService.stepQty(1)" class="w-6 h-7 hover:bg-slate-100 text-slate-600 flex items-center justify-center cursor-pointer">
+                    <span class="material-icons icon-sm">add</span>
+                  </button>
+                </div>
+                <button type="button" onclick="DeviceSpecService.addPort('${safeKey}','${safeName}')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-medium text-[11px] flex items-center justify-center gap-1 transition-colors cursor-pointer">
+                  <span class="material-icons icon-sm">add</span><span>加入接端</span>
+                </button>
+              </div>
+            </div>
+          </div>`;
+      },
+
+      toggleEditor() {
+        this.isEditing = !this.isEditing;
+        this.refreshInspectorSection();
+      },
+
+      syncSubOptions() {
+        const dom = document.getElementById('specSelDomain')?.value || 'audio';
+        const selSub = document.getElementById('specSelSub');
+        if (selSub) {
+          selSub.innerHTML = (this.SUB_OPTIONS[dom] || [])
+            .map(o => `<option value="${o.v}">${o.t}</option>`)
+            .join('');
+        }
+      },
+
+      stepQty(delta) {
+        this.draftQty = Math.max(0, Math.min(99, this.draftQty + delta));
+        const el = document.getElementById('specQtyDisplay');
+        if (el) el.textContent = this.draftQty === 0 ? '∞' : String(this.draftQty);
+      },
+
+      async addPort(specKey, displayName) {
+        const dir = document.getElementById('specSelDir')?.value || 'in';
+        const domain = document.getElementById('specSelDomain')?.value || 'audio';
+        const sub = document.getElementById('specSelSub')?.value || null;
+        const count = this.draftQty === 0 ? null : this.draftQty;
+
+        const currentPorts = [...(AppState.deviceSpecsMap[specKey]?.ports || [])];
+        const exist = currentPorts.find(p => p.dir === dir && p.domain === domain && (p.sub || null) === sub);
+        if (exist) {
+          exist.count = (exist.count === null || count === null) ? null : Math.min(99, exist.count + count);
+        } else {
+          if (currentPorts.length >= 50) return UIController.showToast('單一機種最多登記 50 組接端');
+          currentPorts.push({ dir, domain, sub, count });
+        }
+        await this.saveSpec(specKey, displayName, currentPorts);
+        this.refreshInspectorSection();
+      },
+
+      async removePort(specKey, displayName, index) {
+        const currentPorts = [...(AppState.deviceSpecsMap[specKey]?.ports || [])];
+        currentPorts.splice(index, 1);
+        await this.saveSpec(specKey, displayName, currentPorts);
+        this.refreshInspectorSection();
+      },
+
+      refreshInspectorSection() {
+        const plan = PlanManager.getCurrentPlan();
+        const node = plan?.nodes.find(n => n.id === this.activeNodeId);
+        const oldEl = document.getElementById('inspectorPortSpecSection');
+        if (!node || !oldEl) return;
+        oldEl.outerHTML = this.renderInspectorSection(node);
+      }
+    };
+
+    /* ============================================================================
+     * SidebarController：右側分頁（器材庫 / 繪製工具 / 圖層）與 1-to-1 扣減
+     * ============================================================================ */
+    const SidebarController = {
+      setTab(tabName) {
+        AppState.sidebarTab = tabName;
+        const base = 'flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 text-[11px] transition-colors cursor-pointer whitespace-nowrap';
+        ['catalog', 'tools', 'layers'].forEach(t => {
+          const active = t === tabName;
+          const btn = document.getElementById(`sidebarTab_${t}`);
+          if (btn) btn.className = `${base} ${active ? 'border-slate-900 font-semibold text-slate-900 bg-white' : 'border-transparent font-medium text-slate-500 hover:text-slate-900 hover:bg-white/60'}`;
+          document.getElementById(`sidebarPane_${t}`)?.classList.toggle('hidden', !active);
+        });
+        if (tabName === 'layers') LayerController.render();
+      },
+
+      getPlacedSourceKeys() {
+        return new Set((PlanManager.getCurrentPlan()?.nodes || []).map(n => n.sourceKey).filter(Boolean));
+      },
+
+      toggleItemGroup(itemName) {
+        AppState.expandedItemGroups.has(itemName) ? AppState.expandedItemGroups.delete(itemName) : AppState.expandedItemGroups.add(itemName);
+        this.render();
+      },
+
+      setCategory(cat) {
+        AppState.selectedCategory = cat;
+        this.render();
+      },
+
+      render() {
+        const allItems = DataService.getAllCatalogItems();
+        const placedKeys = this.getPlacedSourceKeys();
+        const availableItems = allItems.filter(it => !placedKeys.has(DataService.getSourceKey(it)));
+
+        const badge = document.getElementById('catalogCountBadge');
+        if (badge) badge.textContent = `${availableItems.length}/${allItems.length} 可用`;
+
+        const rawCats = Array.from(new Set(allItems.map(i => i.category || '未分類'))).filter(c => c !== '額外');
+        const categories = ['全部', ...rawCats, '額外'];
+        if (!categories.includes(AppState.selectedCategory)) AppState.selectedCategory = '全部';
+
+        const chipsEl = document.getElementById('categoryChips');
+        if (chipsEl) {
+          chipsEl.innerHTML = categories.map(cat => {
+            const active = AppState.selectedCategory === cat;
+            const isExtra = cat === '額外';
+            const cls = active
+              ? (isExtra ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-900 text-white shadow-xs')
+              : (isExtra ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100' : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900');
+            return `<button type="button" onclick="SidebarController.setCategory('${UIController.escapeAttr(cat)}')" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${cls}">${UIController.escapeHtml(cat)}</button>`;
+          }).join('');
+        }
+
+        const kw = (document.getElementById('equipmentSearchInput')?.value || '').trim().toLowerCase();
+        const filtered = availableItems.filter(it => {
+          const catOk = AppState.selectedCategory === '全部'
+            ? true
+            : AppState.selectedCategory === '額外'
+              ? Boolean(it.customKey || it.isCustom)
+              : (it.category || '未分類') === AppState.selectedCategory;
+          if (!catOk) return false;
+          return !kw || [it.alias, it.item, it.location, it.model, it.note].some(v => String(v || '').toLowerCase().includes(kw));
+        });
+
+        const listEl = document.getElementById('sidebarEquipmentList');
+        if (!listEl) return;
+        if (!filtered.length) {
+          const msg = AppState.selectedCategory === '額外'
+            ? (AppState.customCatalog.length ? '目前無符合條件的額外器材（或已全數放置於畫布）' : '額外器材口袋目前為空，可點擊下方「登錄額外規劃器材」新增')
+            : (allItems.length ? '目前無符合條件的可用器材（或已全數放置於畫布）' : '正在載入器材清冊...');
+          listEl.innerHTML = `<div class="py-10 px-4 text-center text-xs text-slate-400 leading-relaxed">${msg}</div>`;
+          return;
+        }
+
+        const groups = new Map();
+        filtered.forEach(it => {
+          const key = it.item || it.alias;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(it);
+        });
+
+        const html = [];
+        groups.forEach((items, groupName) => {
+          if (items.length === 1) return html.push(this.renderEquipmentCard(items[0]));
+          const isExpanded = AppState.expandedItemGroups.has(groupName) || Boolean(kw);
+          const first = items[0];
+          html.push(`
+            <div class="rounded-xl bg-slate-100/80 border border-slate-200/60 overflow-hidden">
+              <button type="button" onclick="SidebarController.toggleItemGroup('${UIController.escapeAttr(groupName)}')"
+                class="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-200/60 transition-colors cursor-pointer text-left">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-slate-600 flex items-center justify-center shrink-0">${first.iconHtml}</span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold text-slate-800 truncate">${UIController.escapeHtml(groupName)}</div>
+                    <div class="text-[10px] text-slate-400 truncate">${UIController.escapeHtml(first.category)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <span class="text-[11px] font-semibold text-slate-500 bg-white/80 px-1.5 py-0.5 rounded-md">${items.length}</span>
+                  <span class="material-icons icon-base text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}">expand_more</span>
+                </div>
+              </button>
+              ${isExpanded ? `<div class="px-1.5 pb-1.5 space-y-1">${items.map(it => this.renderEquipmentCard(it, true)).join('')}</div>` : ''}
+            </div>`);
+        });
+        listEl.innerHTML = html.join('');
+      },
+
+      renderEquipmentCard(it, isNested = false) {
+        const sourceKey = DataService.getSourceKey(it);
+        const badgeCls = Config.STATUS_BADGES[it.status] || 'bg-slate-100 text-slate-600 border-slate-200';
+        return `
+          <div draggable="true"
+            ondragstart="CanvasController.handleCatalogDragStart(event, '${UIController.escapeAttr(sourceKey)}')"
+            onclick="CanvasController.placeFromCatalogCenter('${UIController.escapeAttr(sourceKey)}')"
+            title="拖曳至畫布放置，或點擊直接放置於畫布中央"
+            class="group flex items-center gap-2.5 px-3 py-2 rounded-xl border ${isNested ? 'bg-white/95 border-slate-200/60 hover:border-slate-300 hover:shadow-xs' : 'bg-slate-50/90 border-slate-200/70 hover:bg-white hover:border-slate-300 hover:shadow-xs'} transition-all cursor-grab active:cursor-grabbing">
+            <span class="text-slate-600 group-hover:text-slate-900 flex items-center justify-center shrink-0 transition-colors">${it.iconHtml}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold text-slate-800 truncate">${UIController.escapeHtml(it.alias)}</span>
+                <span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md border ${badgeCls}">${UIController.escapeHtml(it.status)}</span>
+              </div>
+              <div class="text-[10px] text-slate-400 truncate mt-0.5">${UIController.escapeHtml(it.location)}${it.model ? ' · ' + UIController.escapeHtml(it.model) : ''}</div>
+            </div>
+          </div>`;
+      },
+
+      async createCustomAndPlace() {
+        const alias = document.getElementById('customAliasInput').value.trim();
+        if (!alias) return UIController.showToast('請輸入器材顯示代稱');
+        const customKey = Utils.uid('custom');
+        const itemObj = {
+          customKey, rowNumber: null, item: alias, alias,
+          category: document.getElementById('customCategoryInput').value,
+          location: '規劃新增', status: '儲備', note: '自訂規劃器材',
+          iconHtml: `<span class="material-icons">${document.getElementById('customIconInput').value}</span>`,
+          model: document.getElementById('customModelInput').value.trim(),
+          manualUrl: '', extraInfo: '', isCustom: true, createdAt: new Date().toISOString()
+        };
+        AppState.customCatalog.unshift(itemObj);
+        UIController.closeModal('customEquipmentModal');
+        document.getElementById('customAliasInput').value = '';
+        document.getElementById('customModelInput').value = '';
+        CanvasController.placeFromCatalogCenter(customKey);
+        const saved = await CloudService.saveCustomEquipment(itemObj);
+        UIController.showToast(saved ? `已登錄額外器材「${alias}」並同步至雲端口袋` : `已登錄額外器材「${alias}」（目前為本機暫存）`);
+      }
+    };
+
+    /* ============================================================================
+     * LayerController：右側「圖層」顯示控制
+     * ============================================================================ */
+    const LayerController = {
+      getAllCategories() {
+        const set = new Set();
+        DataService.getAllCatalogItems().forEach(i => set.add(i.category || '未分類'));
+        (PlanManager.getCurrentPlan()?.nodes || []).forEach(n => set.add(n.category || '未分類'));
+        return Array.from(set);
+      },
+
+      toggleZones() { AppState.canvas.showZones = !AppState.canvas.showZones; this.render(); CanvasController.renderAll(); },
+      toggleNotes() { AppState.canvas.showNotes = !AppState.canvas.showNotes; this.render(); CanvasController.renderAll(); },
+      toggleCableType(type) {
+        AppState.canvas.visibleCableTypes.has(type) ? AppState.canvas.visibleCableTypes.delete(type) : AppState.canvas.visibleCableTypes.add(type);
+        this.render(); CanvasController.renderCables();
+      },
+      toggleCategory(cat) {
+        AppState.canvas.hiddenEquipmentCategories.has(cat) ? AppState.canvas.hiddenEquipmentCategories.delete(cat) : AppState.canvas.hiddenEquipmentCategories.add(cat);
+        this.render(); CanvasController.renderAll();
+      },
+      setAll(visible) {
+        AppState.canvas.showZones = visible;
+        AppState.canvas.showNotes = visible;
+        AppState.canvas.visibleCableTypes = visible ? new Set(Object.keys(Config.CABLE_TYPES)) : new Set();
+        AppState.canvas.hiddenEquipmentCategories = visible ? new Set() : new Set(this.getAllCategories());
+        this.render(); CanvasController.renderAll();
+      },
+      setGroupCables(visible) {
+        AppState.canvas.visibleCableTypes = visible ? new Set(Object.keys(Config.CABLE_TYPES)) : new Set();
+        this.render(); CanvasController.renderCables();
+      },
+      setGroupCategories(visible) {
+        AppState.canvas.hiddenEquipmentCategories = visible ? new Set() : new Set(this.getAllCategories());
+        this.render(); CanvasController.renderAll();
+      },
+
+      render() {
+        const body = document.getElementById('layersPanelBody');
+        if (!body) return;
+        const plan = PlanManager.getCurrentPlan() || { nodes: [], cables: [], zones: [], notes: [] };
+        const cats = this.getAllCategories();
+        const cableCounts = {}, catCounts = {};
+        plan.cables.forEach(c => { cableCounts[c.type] = (cableCounts[c.type] || 0) + 1; });
+        plan.nodes.forEach(n => { const k = n.category || '未分類'; catCounts[k] = (catCounts[k] || 0) + 1; });
+
+        body.innerHTML = `
+          <div>
+            <div class="text-[11px] font-bold text-slate-400 px-1 pb-1">場地與標註</div>
+            <div class="divide-y divide-slate-100">
+              <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
+                <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                  <input type="checkbox" ${AppState.canvas.showZones ? 'checked' : ''} onchange="LayerController.toggleZones()" style="accent-color:#475569;" class="rounded cursor-pointer">
+                  <span class="material-icons icon-md text-slate-400">crop_free</span><span>場地區域框</span>
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">${plan.zones.length}</span>
+              </label>
+              <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
+                <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                  <input type="checkbox" ${AppState.canvas.showNotes ? 'checked' : ''} onchange="LayerController.toggleNotes()" style="accent-color:#d97706;" class="rounded cursor-pointer">
+                  <span class="material-icons icon-md text-amber-500">sticky_note_2</span><span>討論便利貼</span>
+                </span>
+                <span class="text-[10px] font-mono text-slate-400">${plan.notes.length}</span>
+              </label>
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between px-1 pb-1">
+              <span class="text-[11px] font-bold text-slate-400">連線性質</span>
+              <div class="flex items-center gap-1.5 text-[10px]">
+                <button type="button" onclick="LayerController.setGroupCables(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
+                <span class="text-slate-300">/</span>
+                <button type="button" onclick="LayerController.setGroupCables(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${Object.entries(Config.CABLE_TYPES).map(([key, info]) => `
+                <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
+                  <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                    <input type="checkbox" ${AppState.canvas.visibleCableTypes.has(key) ? 'checked' : ''} onchange="LayerController.toggleCableType('${key}')" style="accent-color:${info.color};" class="rounded cursor-pointer">
+                    <span>${info.label}</span>
+                  </span>
+                  <span class="text-[10px] font-mono text-slate-400">${cableCounts[key] || 0}</span>
+                </label>`).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="flex items-center justify-between px-1 pb-1">
+              <span class="text-[11px] font-bold text-slate-400">器材分類</span>
+              <div class="flex items-center gap-1.5 text-[10px]">
+                <button type="button" onclick="LayerController.setGroupCategories(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
+                <span class="text-slate-300">/</span>
+                <button type="button" onclick="LayerController.setGroupCategories(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
+              </div>
+            </div>
+            <div class="divide-y divide-slate-100">
+              ${cats.map(cat => `
+                <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
+                  <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+                    <input type="checkbox" ${!AppState.canvas.hiddenEquipmentCategories.has(cat) ? 'checked' : ''} onchange="LayerController.toggleCategory('${UIController.escapeAttr(cat)}')" style="accent-color:${Config.CATEGORY_COLORS[cat] || '#64748b'};" class="rounded cursor-pointer">
+                    <span>${UIController.escapeHtml(cat)}</span>
+                  </span>
+                  <span class="text-[10px] font-mono text-slate-400">${catCounts[cat] || 0}</span>
+                </label>`).join('')}
+            </div>
+          </div>`;
+      }
+    };
+
+    /* ============================================================================
+     * CanvasController：無限畫布互動、圓形器材節點與 2×2 連線選單
+     * ============================================================================ */
+    const CanvasController = {
+      PORT_IDLE_MS: 3000,
+      interaction: {
+        mode: null, targetId: null, endType: null, cableType: 'audio',
+        startX: 0, startY: 0, origX: 0, origY: 0, origW: 0, origH: 0,
+        moved: false, overSidebar: false, lastTapNodeId: null, lastTapTime: 0
+      },
+      touchPointers: new Map(),
+      pinchStartDist: 0, pinchStartZoom: 1, pinchStartWorldMid: null,
+      hoveredNodePortAngle: new Map(),
+      portActiveUntil: new Map(),
+      portIdleTimers: new Map(),
+      portHoverNodes: new Set(),
+
+      isNodePortVisible(nodeId) {
+        return Boolean(nodeId) && (
+          this.portHoverNodes.has(nodeId) ||
+          (this.portActiveUntil.get(nodeId) || 0) > Date.now() ||
+          ((this.interaction.mode === 'dragNode' || this.interaction.mode === 'connectCable') && this.interaction.targetId === nodeId) ||
+          AppState.canvas.radialMenuNodeId === nodeId
+        );
+      },
+
+      syncNodePortVisibilityDom(nodeId) {
+        document.querySelector(`[data-node-id="${nodeId}"]`)?.classList.toggle('port-visible', this.isNodePortVisible(nodeId));
+      },
+
+      touchNodePort(nodeId, hold = false) {
+        if (!nodeId) return;
+        clearTimeout(this.portIdleTimers.get(nodeId));
+        this.portIdleTimers.delete(nodeId);
+        if (hold) {
+          this.portActiveUntil.set(nodeId, Infinity);
+        } else {
+          this.portActiveUntil.set(nodeId, Date.now() + this.PORT_IDLE_MS);
+          this.portIdleTimers.set(nodeId, setTimeout(() => {
+            this.portIdleTimers.delete(nodeId);
+            if ((this.portActiveUntil.get(nodeId) || 0) <= Date.now()) this.portActiveUntil.delete(nodeId);
+            this.syncNodePortVisibilityDom(nodeId);
+          }, this.PORT_IDLE_MS));
+        }
+        this.syncNodePortVisibilityDom(nodeId);
+      },
+
+      clearNodePortState(nodeId) {
+        clearTimeout(this.portIdleTimers.get(nodeId));
+        this.portIdleTimers.delete(nodeId);
+        this.portActiveUntil.delete(nodeId);
+        this.portHoverNodes.delete(nodeId);
+      },
+
+      init() {
+        this.initCableVisuals();
+        const vp = document.getElementById('canvasViewport');
+        if (!vp) return;
+
+        vp.addEventListener('dragover', e => e.preventDefault());
+        vp.addEventListener('drop', e => {
+          e.preventDefault();
+          const sourceKey = e.dataTransfer.getData('text/plain');
+          if (!sourceKey) return;
+          const pt = this.screenToWorld(e.clientX, e.clientY);
+          this.placeFromCatalog(sourceKey, pt.x, pt.y);
+        });
+        vp.addEventListener('wheel', e => {
+          e.preventDefault();
+          if (e.ctrlKey || e.metaKey) this.zoomTo(AppState.canvas.zoom * Math.exp(-e.deltaY * 0.008), e.clientX, e.clientY);
+          else { AppState.canvas.panX -= e.deltaX; AppState.canvas.panY -= e.deltaY; this.applyTransform(); }
+        }, { passive: false });
+        vp.addEventListener('gesturestart', e => e.preventDefault());
+        vp.addEventListener('gesturechange', e => e.preventDefault());
+        vp.addEventListener('pointerdown', e => this.trackTouchPointerDown(e), true);
+        vp.addEventListener('pointerdown', e => this.handleViewportPointerDown(e));
+        window.addEventListener('pointermove', e => this.handleWindowPointerMove(e));
+        window.addEventListener('pointerup', e => this.handleWindowPointerUp(e));
+        window.addEventListener('pointercancel', e => this.handleWindowPointerUp(e));
+        this.applyTransform();
+      },
+
+      initCableVisuals() {
+        const defs = document.getElementById('cablesDefs');
+        if (defs) {
+          defs.innerHTML = Object.entries(Config.CABLE_TYPES).map(([k, i]) =>
+            `<marker id="arrow-${k}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="${i.color}" /></marker>`
+          ).join('');
+        }
+        const legend = document.getElementById('canvasLegendTypes');
+        if (legend) {
+          legend.innerHTML = Object.values(Config.CABLE_TYPES).map(i =>
+            `<span class="flex items-center gap-1.5"><span class="w-3 inline-block rounded-full" style="${i.dash ? `border-bottom:2px dashed ${i.color};height:0;` : `background-color:${i.color};height:2px;`}"></span>${UIController.escapeHtml(i.shortLabel)}</span>`
+          ).join('');
+        }
+      },
+
+      getEndpointGeometry(entity) {
+        if (entity?._endpointType === 'note') {
+          if (entity.collapsed) return { cx: entity.x + 18, cy: entity.y + 18, isRect: true, hw: 18, hh: 18, r: 18 };
+          const dom = document.querySelector(`[data-note-id="${entity.id}"]`);
+          const w = dom?.offsetWidth || 192, h = dom?.offsetHeight || 108;
+          return { cx: entity.x + w / 2, cy: entity.y + h / 2, isRect: true, hw: w / 2, hh: h / 2, r: Math.min(w, h) / 2 };
+        }
+        return { cx: entity.x, cy: entity.y, isRect: false, r: Config.NODE_RADIUS };
+      },
+
+      getEndpointAnchor(entity, angle, offsetX = 0, offsetY = 0) {
+        const g = this.getEndpointGeometry(entity), cos = Math.cos(angle), sin = Math.sin(angle);
+        if (g.isRect) {
+          const t = Math.min(Math.abs(cos) > 1e-6 ? g.hw / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-6 ? g.hh / Math.abs(sin) : Infinity);
+          return { x: g.cx + offsetX + cos * t, y: g.cy + offsetY + sin * t };
+        }
+        return { x: g.cx + offsetX + cos * g.r, y: g.cy + offsetY + sin * g.r };
+      },
+
+      getVisibleGraph(plan) {
+        const p = plan || PlanManager.getCurrentPlan() || { nodes: [], cables: [], notes: [] };
+        const visibleNodes = p.nodes.filter(n => !AppState.canvas.hiddenEquipmentCategories.has(n.category || '未分類'));
+        const visibleEndpointMap = new Map(visibleNodes.map(n => [n.id, { ...n, _endpointType: 'node' }]));
+        if (AppState.canvas.showNotes && Array.isArray(p.notes)) {
+          p.notes.forEach(nt => visibleEndpointMap.set(nt.id, { ...nt, _endpointType: 'note' }));
+        }
+        const visibleCables = p.cables.filter(c => AppState.canvas.visibleCableTypes.has(c.type) && visibleEndpointMap.has(c.from) && visibleEndpointMap.has(c.to));
+        return { visibleNodes, visibleEndpointMap, visibleCables, angleMap: this.computeCableAngleMap(visibleCables, visibleEndpointMap) };
+      },
+
+      computeCableGeometry(fromE, toE, startAngle, endAngle, offsetX = 0, offsetY = 0) {
+        const start = this.getEndpointAnchor(fromE, startAngle, offsetX, offsetY);
+        const end = this.getEndpointAnchor(toE, endAngle, offsetX, offsetY);
+        const ctrl = Math.min(110, Math.max(36, Math.hypot(end.x - start.x, end.y - start.y) * 0.32));
+        const c1x = start.x + Math.cos(startAngle) * ctrl, c1y = start.y + Math.sin(startAngle) * ctrl;
+        const c2x = end.x + Math.cos(endAngle) * ctrl, c2y = end.y + Math.sin(endAngle) * ctrl;
+        return { sx: start.x, sy: start.y, ex: end.x, ey: end.y, c1x, c1y, c2x, c2y, d: `M ${start.x} ${start.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${end.x} ${end.y}` };
+      },
+
+      updateSingleCableDom(cableId, graph = null) {
+        const g = document.querySelector(`[data-cable-id="${cableId}"]`);
+        if (!g) return;
+        const { visibleEndpointMap, visibleCables, angleMap } = graph || this.getVisibleGraph();
+        const cable = visibleCables.find(c => c.id === cableId);
+        const fromE = cable && visibleEndpointMap.get(cable.from), toE = cable && visibleEndpointMap.get(cable.to);
+        if (!fromE || !toE) return;
+        const { startAngle, endAngle } = angleMap.get(cable.id) || { startAngle: 0, endAngle: Math.PI };
+        const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromE, toE, startAngle, endAngle);
+        g.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
+        const sh = g.querySelector('[data-cable-handle="start"]');
+        if (sh) { sh.setAttribute('cx', sx); sh.setAttribute('cy', sy); }
+        const eh = g.querySelector('[data-cable-handle="end"]');
+        if (eh) { eh.setAttribute('cx', ex); eh.setAttribute('cy', ey); }
+      },
+
+      updateConnectedCablesDom(entityId) {
+        const graph = this.getVisibleGraph();
+        graph.visibleCables.forEach(c => { if (c.from === entityId || c.to === entityId) this.updateSingleCableDom(c.id, graph); });
+      },
+
+      screenToWorld(clientX, clientY) {
+        const rect = document.getElementById('canvasViewport').getBoundingClientRect();
+        return { x: (clientX - rect.left - AppState.canvas.panX) / AppState.canvas.zoom, y: (clientY - rect.top - AppState.canvas.panY) / AppState.canvas.zoom };
+      },
+
+      applyTransform() {
+        const world = document.getElementById('canvasWorld');
+        if (world) world.style.transform = `translate(${AppState.canvas.panX}px, ${AppState.canvas.panY}px) scale(${AppState.canvas.zoom})`;
+        const label = document.getElementById('zoomLevelLabel');
+        if (label) label.textContent = `${Math.round(AppState.canvas.zoom * 100)}%`;
+      },
+
+      zoomBy(delta) {
+        const rect = document.getElementById('canvasViewport').getBoundingClientRect();
+        this.zoomTo(AppState.canvas.zoom + delta, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      },
+
+      zoomTo(targetZoom, clientX, clientY) {
+        const rect = document.getElementById('canvasViewport').getBoundingClientRect();
+        const oldZoom = AppState.canvas.zoom;
+        const newZoom = Math.min(2.2, Math.max(0.35, Number(targetZoom.toFixed(3))));
+        if (newZoom === oldZoom) return;
+        const mx = clientX - rect.left, my = clientY - rect.top;
+        AppState.canvas.panX = mx - (mx - AppState.canvas.panX) * (newZoom / oldZoom);
+        AppState.canvas.panY = my - (my - AppState.canvas.panY) * (newZoom / oldZoom);
+        AppState.canvas.zoom = newZoom;
+        this.applyTransform();
+      },
+
+      resetView() { AppState.canvas.zoom = 1; AppState.canvas.panX = 0; AppState.canvas.panY = 0; this.applyTransform(); },
+
+      fitToContent(plan = null) {
+        const target = plan || PlanManager.getCurrentPlan();
+        const vp = document.getElementById('canvasViewport');
+        if (!target || !vp) return;
+        const { visibleNodes } = this.getVisibleGraph(target);
+        const visibleZones = AppState.canvas.showZones ? (target.zones || []) : [];
+        const visibleNotes = AppState.canvas.showNotes ? (target.notes || []) : [];
+        if (!visibleNodes.length && !visibleZones.length && !visibleNotes.length) return this.resetView();
+
+        const R = Config.NODE_RADIUS;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const expand = (x1, y1, x2, y2) => {
+          if ([x1, y1, x2, y2].every(Number.isFinite)) {
+            minX = Math.min(minX, x1); minY = Math.min(minY, y1); maxX = Math.max(maxX, x2); maxY = Math.max(maxY, y2);
+          }
+        };
+        visibleZones.forEach(z => expand(z.x, z.y, z.x + (z.w || 240), z.y + (z.h || 160)));
+        visibleNodes.forEach(n => expand(n.x - R, n.y - R, n.x + R, n.y + R));
+        visibleNotes.forEach(nt => expand(nt.x, nt.y, nt.x + (nt.collapsed ? 36 : 192), nt.y + (nt.collapsed ? 36 : 108)));
+        if (!Number.isFinite(minX)) return this.resetView();
+
+        const vpW = vp.clientWidth || window.innerWidth, vpH = vp.clientHeight || window.innerHeight, pad = 72;
+        const scale = Math.min(1, Math.max(0.4, Math.min((vpW - pad * 2) / Math.max(120, maxX - minX), (vpH - pad * 2) / Math.max(120, maxY - minY))));
+        AppState.canvas.zoom = Number(scale.toFixed(3));
+        AppState.canvas.panX = Math.round(vpW / 2 - ((minX + maxX) / 2) * AppState.canvas.zoom);
+        AppState.canvas.panY = Math.round(vpH / 2 - ((minY + maxY) / 2) * AppState.canvas.zoom);
+        this.applyTransform();
+      },
+
+      setTool(tool) {
+        AppState.canvas.activeTool = tool;
+        const base = 'w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer';
+        ['select', 'zone', 'note'].forEach(t => {
+          const btn = document.getElementById(`toolBtn_${t}`);
+          if (btn) btn.className = `${base} ${t === tool ? 'border-slate-900 bg-slate-900 text-white shadow-sm' : 'border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800'}`;
+        });
+        const banner = document.getElementById('activeToolBanner');
+        const text = document.getElementById('activeToolBannerText');
+        if (!banner || !text) return;
+        const show = tool === 'zone' || tool === 'note';
+        if (show) text.textContent = tool === 'zone' ? '點擊畫布放置「場地區域框」' : '點擊畫布放置「討論便利貼」';
+        banner.classList.toggle('hidden', !show);
+        banner.classList.toggle('flex', show);
+      },
+
+      handleCatalogDragStart(event, sourceKey) {
+        event.dataTransfer.setData('text/plain', sourceKey);
+        event.dataTransfer.effectAllowed = 'copyMove';
+      },
+
+      placeFromCatalogCenter(sourceKey) {
+        const rect = document.getElementById('canvasViewport').getBoundingClientRect();
+        const pt = this.screenToWorld(rect.left + rect.width / 2 + (Math.random() - 0.5) * 90, rect.top + rect.height / 2 + (Math.random() - 0.5) * 90);
+        this.placeFromCatalog(sourceKey, pt.x, pt.y);
+      },
+
+      placeFromCatalog(sourceKey, x, y) {
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan) return;
+        if (plan.isLocked) return UIController.showToast('此方案已鎖定定案，無法新增器材');
+        if (plan.nodes.some(n => n.sourceKey === sourceKey)) return UIController.showToast('此器材已在目前畫布中');
+        const item = DataService.getAllCatalogItems().find(it => DataService.getSourceKey(it) === sourceKey);
+        if (!item) return;
+
+        const cat = item.category || '未分類';
+        AppState.canvas.hiddenEquipmentCategories.delete(cat);
+        const node = {
+          id: Utils.uid('node'), sourceKey, isCustom: Boolean(item.customKey || item.isCustom),
+          alias: item.alias, item: item.item, category: cat, location: item.location,
+          status: item.status, model: item.model, manualUrl: item.manualUrl,
+          note: item.note, iconHtml: item.iconHtml, x: Math.round(x), y: Math.round(y)
+        };
+        plan.nodes.push(node);
+        AppState.canvas.selectedEntity = { type: 'node', id: node.id };
+        AppState.canvas.radialMenuNodeId = null;
+        this.touchNodePort(node.id, false);
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
+      },
+
+      returnNodeToCatalog(nodeId, event) {
+        if (event) event.stopPropagation();
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) { if (plan?.isLocked) UIController.showToast('此方案已鎖定定案'); return; }
+        const node = plan.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+        plan.nodes = plan.nodes.filter(n => n.id !== nodeId);
+        plan.cables = plan.cables.filter(c => c.from !== nodeId && c.to !== nodeId);
+        if (AppState.canvas.selectedEntity?.id === nodeId) { AppState.canvas.selectedEntity = null; InspectorController.close(); }
+        if (AppState.canvas.radialMenuNodeId === nodeId) AppState.canvas.radialMenuNodeId = null;
+        this.clearNodePortState(nodeId);
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
+        UIController.showToast(`已歸還器材：${node.alias}`);
+      },
+
+      trackTouchPointerDown(e) {
+        if (e.pointerType !== 'touch') return;
+        this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (this.touchPointers.size < 2) return;
+
+        const plan = PlanManager.getCurrentPlan();
+        if (plan) {
+          const { mode, targetId, origX, origY, origW, origH } = this.interaction;
+          if (mode === 'dragNode') {
+            const node = plan.nodes.find(n => n.id === targetId);
+            if (node) { node.x = origX; node.y = origY; }
+            document.getElementById('sidebarReturnOverlay')?.classList.add('hidden');
+            this.touchNodePort(targetId, false);
+            this.renderAll();
+          } else if (mode === 'dragZone' || mode === 'resizeZone') {
+            const zone = plan.zones.find(z => z.id === targetId);
+            if (zone) { zone.x = origX; zone.y = origY; zone.w = origW; zone.h = origH; }
+            this.renderZones();
+          } else if (mode === 'dragNote') {
+            const note = plan.notes.find(n => n.id === targetId);
+            if (note) { note.x = origX; note.y = origY; }
+            this.renderNotes();
+          } else if (mode === 'connectCable') {
+            this.cancelCableConnect();
+          }
+        }
+        const [p0, p1] = Array.from(this.touchPointers.values());
+        this.pinchStartDist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+        this.pinchStartZoom = AppState.canvas.zoom;
+        this.pinchStartWorldMid = this.screenToWorld((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
+        this.interaction.mode = 'touchPan';
+        this.interaction.targetId = null;
+        e.stopPropagation();
+      },
+
+      handleViewportPointerDown(e) {
+        if (this.touchPointers.size >= 2) return;
+        if (this.interaction.mode === 'connectCable') return this.cancelCableConnect();
+        if (e.target.id !== 'canvasViewport' && e.target.id !== 'canvasWorld') return;
+
+        const plan = PlanManager.getCurrentPlan();
+        if (AppState.canvas.activeTool === 'zone' && plan && !plan.isLocked) {
+          const pt = this.screenToWorld(e.clientX, e.clientY);
+          AppState.canvas.showZones = true;
+          const zone = { id: Utils.uid('zone'), label: '場地區域（按我編輯）', x: Math.round(pt.x - 130), y: Math.round(pt.y - 85), w: 260, h: 170 };
+          plan.zones.push(zone);
+          AppState.canvas.selectedEntity = { type: 'zone', id: zone.id };
+          this.setTool('select');
+          return PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+        }
+        if (AppState.canvas.activeTool === 'note' && plan && !plan.isLocked) {
+          const pt = this.screenToWorld(e.clientX, e.clientY);
+          AppState.canvas.showNotes = true;
+          const note = { id: Utils.uid('note'), title: '討論便利貼', text: '', collapsed: false, x: Math.round(pt.x - 96), y: Math.round(pt.y - 48) };
+          plan.notes.push(note);
+          AppState.canvas.selectedEntity = { type: 'note', id: note.id };
+          this.setTool('select');
+          return PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+        }
+
+        const prevRadialId = AppState.canvas.radialMenuNodeId;
+        AppState.canvas.selectedEntity = null;
+        AppState.canvas.radialMenuNodeId = null;
+        if (prevRadialId) this.touchNodePort(prevRadialId, false);
+        InspectorController.close();
+        this.renderAll();
+      },
+
+      startNodeDrag(e, nodeId) {
+        if (this.touchPointers.size >= 2) return;
+        e.stopPropagation();
+        if (this.interaction.mode === 'connectCable') return this.finishCableConnect(nodeId);
+        const node = PlanManager.getCurrentPlan()?.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+
+        const now = Date.now();
+        const isDoubleTap = this.interaction.lastTapNodeId === nodeId && (now - this.interaction.lastTapTime) < 340;
+        this.interaction.lastTapNodeId = nodeId;
+        this.interaction.lastTapTime = now;
+
+        const prevRadialId = AppState.canvas.radialMenuNodeId;
+        AppState.canvas.selectedEntity = { type: 'node', id: nodeId };
+        AppState.canvas.radialMenuNodeId = null;
+        if (prevRadialId && prevRadialId !== nodeId) this.touchNodePort(prevRadialId, false);
+        this.touchNodePort(nodeId, true);
+        if (isDoubleTap || InspectorController.isOpen()) InspectorController.open('node', nodeId);
+
+        Object.assign(this.interaction, { mode: 'dragNode', targetId: nodeId, startX: e.clientX, startY: e.clientY, origX: node.x, origY: node.y, moved: false, overSidebar: false });
+        this.renderNodes();
+        this.renderRadialMenu();
+      },
+
+      openRadialMenu(e, nodeId) {
+        e.stopPropagation();
+        if (PlanManager.getCurrentPlan()?.isLocked) return UIController.showToast('此方案已鎖定定案');
+        const prev = AppState.canvas.radialMenuNodeId;
+        const next = prev === nodeId ? null : nodeId;
+        AppState.canvas.radialMenuNodeId = next;
+        if (prev && prev !== next) this.touchNodePort(prev, false);
+        if (next) this.touchNodePort(next, true);
+        this.renderRadialMenu();
+      },
+
+      startCableFromRadial(e, nodeId, cableType) {
+        e.stopPropagation();
+        AppState.canvas.radialMenuNodeId = null;
+        Object.assign(this.interaction, { mode: 'connectCable', targetId: nodeId, cableType });
+        this.renderRadialMenu();
+        const tempPath = document.getElementById('tempCablePath');
+        const style = Config.CABLE_TYPES[cableType] || Config.CABLE_TYPES.audio;
+        if (tempPath) {
+          tempPath.setAttribute('stroke', style.color);
+          tempPath.setAttribute('stroke-dasharray', style.dash || '6,4');
+          tempPath.classList.remove('hidden');
+        }
+        const pt = this.screenToWorld(e.clientX, e.clientY);
+        this.updateTempCable(nodeId, pt.x, pt.y);
+      },
+
+      updateTempCable(fromNodeId, worldX, worldY) {
+        const fromNode = PlanManager.getCurrentPlan()?.nodes.find(n => n.id === fromNodeId);
+        const tempPath = document.getElementById('tempCablePath');
+        if (!fromNode || !tempPath) return;
+        const angle = Math.atan2(worldY - fromNode.y, worldX - fromNode.x), R = Config.NODE_RADIUS;
+        this.hoveredNodePortAngle.set(fromNodeId, angle);
+        const sx = fromNode.x + Math.cos(angle) * R, sy = fromNode.y + Math.sin(angle) * R;
+        const ctrl = Math.min(100, Math.max(30, Math.hypot(worldX - sx, worldY - sy) * 0.3));
+        tempPath.setAttribute('d', `M ${sx} ${sy} Q ${sx + Math.cos(angle) * ctrl} ${sy + Math.sin(angle) * ctrl} ${worldX} ${worldY}`);
+        this.updateNodePortPositionDom(fromNodeId, angle);
+      },
+
+      finishCableConnect(targetId) {
+        const fromId = this.interaction.targetId, cableType = this.interaction.cableType || 'audio';
+        this.cancelCableConnect();
+        const plan = PlanManager.getCurrentPlan();
+        if (!fromId || !targetId || fromId === targetId || !plan || plan.isLocked) return;
+        AppState.canvas.visibleCableTypes.add(cableType);
+        const cable = { id: Utils.uid('cable'), from: fromId, to: targetId, type: cableType, note: '', startAngle: null, endAngle: null };
+        plan.cables.push(cable);
+        AppState.canvas.selectedEntity = { type: 'cable', id: cable.id };
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+        UIController.showToast(`已建立${Config.CABLE_TYPES[cableType].label}`);
+      },
+
+      cancelCableConnect() {
+        const fromId = this.interaction.targetId;
+        this.interaction.mode = null;
+        this.interaction.targetId = null;
+        if (fromId) this.touchNodePort(fromId, false);
+        const tempPath = document.getElementById('tempCablePath');
+        if (tempPath) { tempPath.classList.add('hidden'); tempPath.setAttribute('d', ''); }
+      },
+
+      startCableEndDrag(e, cableId, endType) {
+        if (this.touchPointers.size >= 2 || PlanManager.getCurrentPlan()?.isLocked) return;
+        e.stopPropagation();
+        Object.assign(this.interaction, { mode: 'dragCableEnd', targetId: cableId, endType });
+      },
+
+      startZoneDrag(e, zoneId, isResize = false) {
+        if (this.touchPointers.size >= 2) return;
+        if (e.target.tagName === 'INPUT') return;
+        e.stopPropagation();
+        if (document.activeElement?.matches?.('[data-zone-label-input]')) document.activeElement.blur();
+        const zone = PlanManager.getCurrentPlan()?.zones.find(z => z.id === zoneId);
+        if (!zone) return;
+        AppState.canvas.selectedEntity = { type: 'zone', id: zoneId };
+        if (InspectorController.isOpen()) InspectorController.open('zone', zoneId);
+        Object.assign(this.interaction, { mode: isResize ? 'resizeZone' : 'dragZone', targetId: zoneId, startX: e.clientX, startY: e.clientY, origX: zone.x, origY: zone.y, origW: zone.w, origH: zone.h });
+        this.renderZones();
+      },
+
+      startNoteDrag(e, noteId) {
+        if (this.touchPointers.size >= 2) return;
+        if (this.interaction.mode === 'connectCable') { e.preventDefault(); e.stopPropagation(); return this.finishCableConnect(noteId); }
+        if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+        e.stopPropagation();
+        const note = PlanManager.getCurrentPlan()?.notes.find(n => n.id === noteId);
+        if (!note) return;
+        AppState.canvas.selectedEntity = { type: 'note', id: noteId };
+        Object.assign(this.interaction, { mode: 'dragNote', targetId: noteId, startX: e.clientX, startY: e.clientY, origX: note.x, origY: note.y, moved: false });
+      },
+
+      handleNoteInputPointerDown(e, noteId) {
+        if (this.interaction.mode === 'connectCable') { e.preventDefault(); e.stopPropagation(); return this.finishCableConnect(noteId); }
+        e.stopPropagation();
+      },
+
+      handleWindowPointerMove(e) {
+        if (e.pointerType === 'touch' && this.touchPointers.has(e.pointerId)) this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (this.touchPointers.size >= 2 && this.interaction.mode === 'touchPan') {
+          const [p0, p1] = Array.from(this.touchPointers.values());
+          const rect = document.getElementById('canvasViewport').getBoundingClientRect();
+          const dist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+          if (this.pinchStartDist > 0) AppState.canvas.zoom = Math.min(2.2, Math.max(0.35, Number((this.pinchStartZoom * (dist / this.pinchStartDist)).toFixed(3))));
+          if (this.pinchStartWorldMid) {
+            AppState.canvas.panX = ((p0.x + p1.x) / 2 - rect.left) - this.pinchStartWorldMid.x * AppState.canvas.zoom;
+            AppState.canvas.panY = ((p0.y + p1.y) / 2 - rect.top) - this.pinchStartWorldMid.y * AppState.canvas.zoom;
+          }
+          return this.applyTransform();
+        }
+
+        const { mode, targetId, startX, startY, origX, origY, origW, origH, endType } = this.interaction;
+        const plan = PlanManager.getCurrentPlan();
+        if (!mode || mode === 'touchPan' || !plan) return;
+
+        if (mode === 'dragNode') {
+          if (plan.isLocked) return;
+          const dx = (e.clientX - startX) / AppState.canvas.zoom, dy = (e.clientY - startY) / AppState.canvas.zoom;
+          if (Math.hypot(dx, dy) > 3) this.interaction.moved = true;
+          const node = plan.nodes.find(n => n.id === targetId);
+          if (node) {
+            node.x = Math.round(origX + dx); node.y = Math.round(origY + dy);
+            const el = document.querySelector(`[data-node-id="${node.id}"]`);
+            if (el) { el.style.left = `${node.x - Config.NODE_RADIUS}px`; el.style.top = `${node.y - Config.NODE_RADIUS}px`; }
+            this.updateConnectedCablesDom(node.id);
+          }
+          const sidebar = document.getElementById('equipmentSidebar');
+          if (sidebar && AppState.sidebarVisible) {
+            const r = sidebar.getBoundingClientRect();
+            this.interaction.overSidebar = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+            document.getElementById('sidebarReturnOverlay')?.classList.toggle('hidden', !this.interaction.overSidebar);
+          }
+        } else if (mode === 'connectCable') {
+          const pt = this.screenToWorld(e.clientX, e.clientY);
+          this.updateTempCable(targetId, pt.x, pt.y);
+        } else if (mode === 'dragCableEnd') {
+          const cable = plan.cables.find(c => c.id === targetId);
+          if (!cable) return;
+          const epId = endType === 'start' ? cable.from : cable.to;
+          const node = plan.nodes.find(n => n.id === epId);
+          const note = !node && plan.notes.find(n => n.id === epId);
+          const entity = node ? { ...node, _endpointType: 'node' } : (note ? { ...note, _endpointType: 'note' } : null);
+          if (!entity) return;
+          const g = this.getEndpointGeometry(entity), pt = this.screenToWorld(e.clientX, e.clientY);
+          cable[endType === 'start' ? 'startAngle' : 'endAngle'] = Math.atan2(pt.y - g.cy, pt.x - g.cx);
+          this.updateSingleCableDom(cable.id);
+        } else if (mode === 'dragZone' || mode === 'resizeZone') {
+          if (plan.isLocked) return;
+          const zone = plan.zones.find(z => z.id === targetId);
+          if (!zone) return;
+          const el = document.querySelector(`[data-zone-id="${zone.id}"]`);
+          if (mode === 'dragZone') {
+            zone.x = Math.round(origX + (e.clientX - startX) / AppState.canvas.zoom);
+            zone.y = Math.round(origY + (e.clientY - startY) / AppState.canvas.zoom);
+            if (el) { el.style.left = `${zone.x}px`; el.style.top = `${zone.y}px`; }
+          } else {
+            zone.w = Math.max(120, Math.round(origW + (e.clientX - startX) / AppState.canvas.zoom));
+            zone.h = Math.max(90, Math.round(origH + (e.clientY - startY) / AppState.canvas.zoom));
+            if (el) { el.style.width = `${zone.w}px`; el.style.height = `${zone.h}px`; }
+          }
+        } else if (mode === 'dragNote') {
+          if (plan.isLocked) return;
+          const dx = (e.clientX - startX) / AppState.canvas.zoom, dy = (e.clientY - startY) / AppState.canvas.zoom;
+          if (Math.hypot(dx, dy) > 3) this.interaction.moved = true;
+          const note = plan.notes.find(n => n.id === targetId);
+          if (note) {
+            note.x = Math.round(origX + dx); note.y = Math.round(origY + dy);
+            const el = document.querySelector(`[data-note-id="${note.id}"]`);
+            if (el) { el.style.left = `${note.x}px`; el.style.top = `${note.y}px`; }
+            this.updateConnectedCablesDom(note.id);
+          }
+        }
+      },
+
+      handleWindowPointerUp(e) {
+        if (e.pointerType === 'touch') this.touchPointers.delete(e.pointerId);
+        const { mode, targetId, moved, overSidebar } = this.interaction;
+        if (!mode) return;
+
+        if (mode === 'touchPan') {
+          if (!this.touchPointers.size) { this.interaction.mode = null; this.pinchStartWorldMid = null; }
+          return;
+        }
+        if (mode === 'connectCable') {
+          const targetEl = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-node-id], [data-note-id]');
+          const hitId = targetEl?.getAttribute('data-node-id') || targetEl?.getAttribute('data-note-id');
+          if (hitId && hitId !== targetId) this.finishCableConnect(hitId);
+          return;
+        }
+        if (mode === 'dragNode') {
+          document.getElementById('sidebarReturnOverlay')?.classList.add('hidden');
+          if (overSidebar) {
+            this.interaction.mode = null; this.interaction.overSidebar = false;
+            return this.returnNodeToCatalog(targetId);
+          }
+          if (targetId) this.touchNodePort(targetId, false);
+          if (moved) PlanManager.saveToStorage();
+        } else if (mode === 'dragNote') {
+          const note = PlanManager.getCurrentPlan()?.notes.find(n => n.id === targetId);
+          if (note?.collapsed && !moved) this.toggleNoteCollapse(note.id);
+          else if (moved) PlanManager.saveToStorage();
+        } else if (mode === 'dragCableEnd' || mode === 'dragZone' || mode === 'resizeZone') {
+          PlanManager.saveToStorage();
+        }
+        this.interaction.mode = null;
+        this.interaction.targetId = null;
+      },
+
+      computeCableAngleMap(cables, endpointMap) {
+        const map = new Map(), pairGroups = new Map();
+        cables.forEach(c => {
+          const key = c.from < c.to ? `${c.from}__${c.to}` : `${c.to}__${c.from}`;
+          if (!pairGroups.has(key)) pairGroups.set(key, []);
+          pairGroups.get(key).push(c);
+        });
+        cables.forEach(c => {
+          const a = endpointMap.get(c.from), b = endpointMap.get(c.to);
+          if (!a || !b) return;
+          const ga = this.getEndpointGeometry(a), gb = this.getEndpointGeometry(b);
+          const key = c.from < c.to ? `${c.from}__${c.to}` : `${c.to}__${c.from}`;
+          const group = pairGroups.get(key) || [c];
+          const spread = group.length > 1 ? (group.indexOf(c) - (group.length - 1) / 2) * 0.28 : 0;
+          const dir = c.from < c.to ? 1 : -1;
+          map.set(c.id, {
+            startAngle: typeof c.startAngle === 'number' ? c.startAngle : Math.atan2(gb.cy - ga.cy, gb.cx - ga.cx) + spread * dir,
+            endAngle: typeof c.endAngle === 'number' ? c.endAngle : Math.atan2(ga.cy - gb.cy, ga.cx - gb.cx) - spread * dir
+          });
+        });
+        return map;
+      },
+
+      getDefaultPortAngleForNode(nodeId, visibleCables, angleMap) {
+        if (this.hoveredNodePortAngle.has(nodeId)) return this.hoveredNodePortAngle.get(nodeId);
+        const outgoing = visibleCables.find(c => c.from === nodeId);
+        return (outgoing && angleMap.get(outgoing.id)?.startAngle) ?? 0;
+      },
+
+      updateNodePortPositionDom(nodeId, angle) {
+        const dot = document.querySelector(`[data-port-for="${nodeId}"]`);
+        if (!dot) return;
+        const R = Config.NODE_RADIUS;
+        dot.style.left = `${R + Math.cos(angle) * R}px`;
+        dot.style.top = `${R + Math.sin(angle) * R}px`;
+      },
+
+      handleNodeMouseMove(e, nodeId) {
+        if (this.interaction.mode) return;
+        const node = PlanManager.getCurrentPlan()?.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+        const pt = this.screenToWorld(e.clientX, e.clientY);
+        const dx = pt.x - node.x, dy = pt.y - node.y, angle = Math.atan2(dy, dx);
+        this.hoveredNodePortAngle.set(nodeId, angle);
+        this.updateNodePortPositionDom(nodeId, angle);
+        const onRing = Math.hypot(dx, dy) >= Config.NODE_RADIUS * 0.45 || Boolean(e.target.closest?.('.port-dot'));
+        if (onRing && !this.portHoverNodes.has(nodeId)) { this.portHoverNodes.add(nodeId); this.syncNodePortVisibilityDom(nodeId); }
+        else if (!onRing && this.portHoverNodes.delete(nodeId)) this.syncNodePortVisibilityDom(nodeId);
+      },
+
+      handleNodeMouseLeave(nodeId) {
+        if (this.portHoverNodes.delete(nodeId)) this.syncNodePortVisibilityDom(nodeId);
+      },
+
+      renderAll() {
+        const graph = this.getVisibleGraph();
+        this.renderZones();
+        this.renderCables(graph);
+        this.renderNodes(graph);
+        this.renderNotes();
+        this.renderRadialMenu(graph);
+      },
+
+      renderZones() {
+        const layer = document.getElementById('zonesLayer'), plan = PlanManager.getCurrentPlan();
+        if (!layer || !plan) return;
+        const ro = plan.isLocked ? 'readonly' : '';
+        layer.innerHTML = AppState.canvas.showZones ? plan.zones.map(z => {
+          const isSel = AppState.canvas.selectedEntity?.type === 'zone' && AppState.canvas.selectedEntity?.id === z.id;
+          return `
+            <div data-zone-id="${z.id}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;"
+              onpointerdown="CanvasController.startZoneDrag(event, '${z.id}', false)" ondblclick="InspectorController.open('zone', '${z.id}')"
+              class="pointer-events-auto absolute rounded-2xl border-2 border-dashed ${isSel ? 'border-slate-700 bg-slate-200/45 shadow-sm' : 'border-slate-300/90 bg-slate-100/55'} transition-colors cursor-move group">
+              <div class="px-2.5 py-1.5 flex items-center justify-between gap-1.5">
+                <input type="text" data-zone-label-input value="${UIController.escapeAttr(z.label)}" placeholder="場地區域（按我編輯）" ${ro}
+                  onpointerdown="event.stopPropagation()"
+                  ondblclick="event.stopPropagation()"
+                  onfocus="CanvasController.handleZoneLabelFocus(this)"
+                  oninput="CanvasController.updateZoneLabelInline('${z.id}', this.value)"
+                  onblur="CanvasController.commitZoneLabelInline('${z.id}', this)"
+                  onkeydown="CanvasController.handleZoneLabelKeydown(event, this)"
+                  title="點擊直接編輯區域名稱"
+                  class="min-w-0 flex-1 bg-transparent hover:bg-white/60 focus:bg-white/95 border border-transparent focus:border-slate-400 rounded-md px-1.5 py-0.5 text-xs font-bold text-slate-700 placeholder:text-slate-400 focus:outline-none select-text cursor-text transition-colors" />
+                <button type="button" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();CanvasController.deleteZone('${z.id}')" title="移除區域框"
+                  class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-opacity">
+                  <span class="material-icons icon-xs">close</span>
+                </button>
+              </div>
+              <div onpointerdown="CanvasController.startZoneDrag(event, '${z.id}', true)" title="拖曳調整大小"
+                class="absolute bottom-1 right-1 w-4 h-4 rounded-sm cursor-nwse-resize flex items-center justify-center text-slate-400 hover:text-slate-700">
+                <span class="material-icons icon-xs">south_east</span>
+              </div>
+            </div>`;
+        }).join('') : '';
+      },
+
+      handleZoneLabelFocus(el) {
+        if (!el || el.readOnly) return;
+        const v = el.value.trim();
+        if (v === '場地區域（按我編輯）' || v === '場地區域（點擊編輯）') {
+          requestAnimationFrame(() => el.select());
+        }
+      },
+
+      updateZoneLabelInline(zoneId, value) {
+        const plan = PlanManager.getCurrentPlan();
+        const zone = plan && !plan.isLocked && plan.zones.find(z => z.id === zoneId);
+        if (zone) {
+          zone.label = value;
+          PlanManager.saveToStorage();
+        }
+      },
+
+      commitZoneLabelInline(zoneId, el) {
+        const plan = PlanManager.getCurrentPlan();
+        const zone = plan && !plan.isLocked && plan.zones.find(z => z.id === zoneId);
+        if (!zone) return;
+        const trimmed = String(el?.value ?? '').trim();
+        zone.label = trimmed || '場地區域（按我編輯）';
+        if (el && el.value !== zone.label) el.value = zone.label;
+        PlanManager.saveToStorage();
+      },
+
+      handleZoneLabelKeydown(e, el) {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          el.blur();
+        }
+      },
+
+      deleteZone(zoneId) {
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        plan.zones = plan.zones.filter(z => z.id !== zoneId);
+        if (AppState.canvas.selectedEntity?.id === zoneId) InspectorController.close();
+        this.renderZones();
+        LayerController.render();
+        PlanManager.saveToStorage();
+      },
+
+      renderCables(graph = null) {
+        const group = document.getElementById('cablesGroup'), plan = PlanManager.getCurrentPlan();
+        if (!group || !plan) return;
+        const { visibleEndpointMap, visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
+        group.innerHTML = visibleCables.map(c => {
+          const fromE = visibleEndpointMap.get(c.from), toE = visibleEndpointMap.get(c.to);
+          if (!fromE || !toE) return '';
+          const { startAngle, endAngle } = angleMap.get(c.id) || { startAngle: 0, endAngle: Math.PI };
+          const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromE, toE, startAngle, endAngle);
+          const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
+          const isSel = AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === c.id;
+          return `
+            <g data-cable-id="${c.id}" class="pointer-events-auto cursor-pointer" onclick="event.stopPropagation();CanvasController.selectCable('${c.id}')">
+              <path d="${d}" fill="none" stroke="transparent" stroke-width="14" />
+              <path d="${d}" fill="none" stroke="${style.color}" stroke-width="${isSel ? 4 : 2.6}" ${style.dash ? `stroke-dasharray="${style.dash}"` : ''} marker-end="${style.marker}" class="${style.animated ? 'cable-animated' : ''}" />
+              ${isSel ? `
+                <circle data-cable-handle="start" cx="${sx}" cy="${sy}" r="6" fill="#fff" stroke="${style.color}" stroke-width="2.5" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','start')" />
+                <circle data-cable-handle="end" cx="${ex}" cy="${ey}" r="6" fill="#fff" stroke="${style.color}" stroke-width="2.5" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','end')" />` : ''}
+            </g>`;
+        }).join('');
+      },
+
+      selectCable(cableId) {
+        AppState.canvas.selectedEntity = { type: 'cable', id: cableId };
+        AppState.canvas.radialMenuNodeId = null;
+        InspectorController.open('cable', cableId);
+        this.renderCables();
+        this.renderRadialMenu();
+      },
+
+      renderNodes(graph = null) {
+        const layer = document.getElementById('nodesLayer'), plan = PlanManager.getCurrentPlan();
+        if (!layer || !plan) return;
+        const { visibleNodes, visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
+        const R = Config.NODE_RADIUS;
+
+        layer.innerHTML = visibleNodes.map(n => {
+          const isSel = AppState.canvas.selectedEntity?.type === 'node' && AppState.canvas.selectedEntity?.id === n.id;
+          const angle = this.getDefaultPortAngleForNode(n.id, visibleCables, angleMap);
+          return `
+            <div data-node-id="${n.id}" style="left:${n.x - R}px;top:${n.y - R}px;width:${R * 2}px;height:${R * 2}px;"
+              onpointerdown="CanvasController.startNodeDrag(event,'${n.id}')"
+              onmousemove="CanvasController.handleNodeMouseMove(event,'${n.id}')"
+              onmouseleave="CanvasController.handleNodeMouseLeave('${n.id}')"
+              class="canvas-node pointer-events-auto absolute rounded-full bg-white flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${isSel ? 'node-selected' : ''} ${this.isNodePortVisible(n.id) ? 'port-visible' : ''}"
+              title="${UIController.escapeHtml(n.alias)}（連按兩下檢視屬性）">
+              <div class="w-full h-full rounded-full bg-white flex flex-col items-center justify-center gap-0.5 px-1.5 text-center overflow-hidden"
+                style="border:2.5px solid ${Config.CATEGORY_COLORS[n.category] || '#334155'};">
+                <div class="node-icon-neutral flex items-center justify-center shrink-0 leading-none">${n.iconHtml}</div>
+                <div class="node-label-clamp text-[10px] font-semibold text-slate-800 leading-[1.15] w-full break-words pointer-events-none">${UIController.escapeHtml(n.alias)}</div>
+              </div>
+              <div class="node-quick-actions absolute -top-2 -right-2">
+                <button type="button" onclick="CanvasController.returnNodeToCatalog('${n.id}',event)" onpointerdown="event.stopPropagation()" title="從畫布移除並歸還器材庫"
+                  class="w-5 h-5 rounded-full bg-slate-800 hover:bg-rose-600 text-white flex items-center justify-center shadow-sm cursor-pointer transition-colors">
+                  <span class="material-icons icon-xs">close</span>
+                </button>
+              </div>
+              <button type="button" data-port-for="${n.id}" style="left:${R + Math.cos(angle) * R}px;top:${R + Math.sin(angle) * R}px;"
+                onclick="CanvasController.openRadialMenu(event,'${n.id}')" onpointerdown="event.stopPropagation()" title="點選選擇連線類型並拉線"
+                class="port-dot absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-slate-900 hover:bg-indigo-600 text-white border-2 border-white shadow-sm flex items-center justify-center cursor-pointer z-10">
+                <span class="material-icons icon-xs">add</span>
+              </button>
+            </div>`;
+        }).join('');
+      },
+
+      renderRadialMenu(graph = null) {
+        const layer = document.getElementById('radialMenuLayer');
+        const nodeId = AppState.canvas.radialMenuNodeId;
+        const plan = PlanManager.getCurrentPlan();
+        const node = nodeId && plan?.nodes.find(n => n.id === nodeId);
+        if (!layer || !node) { if (layer) layer.innerHTML = ''; return; }
+
+        const R = Config.NODE_RADIUS;
+        const { visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
+        const angle = this.getDefaultPortAngleForNode(nodeId, visibleCables, angleMap);
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const offset = Math.min(Math.abs(cos) > 1e-4 ? 74 / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-4 ? 38 / Math.abs(sin) : Infinity) + 14;
+        const mx = node.x + cos * (R + offset), my = node.y + sin * (R + offset);
+
+        layer.innerHTML = `
+          <div style="left:${mx}px;top:${my}px;" onpointerdown="event.stopPropagation()"
+            class="radial-grid-menu pointer-events-auto absolute grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl w-[148px]">
+            ${Object.entries(Config.CABLE_TYPES).map(([k, i]) => `
+              <button type="button" style="background:${i.color};" onpointerdown="CanvasController.startCableFromRadial(event,'${nodeId}','${k}')" title="拉出${i.label}"
+                class="w-full py-1.5 px-2 rounded-xl text-white text-[11px] font-bold shadow-xs hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
+                <span class="material-icons icon-xs">${i.icon}</span><span>${i.shortLabel}</span>
+              </button>`).join('')}
+          </div>`;
+      },
+
+      renderNotes() {
+        const layer = document.getElementById('notesLayer'), plan = PlanManager.getCurrentPlan();
+        if (!layer || !plan) return;
+        const ro = plan.isLocked ? 'readonly' : '';
+        layer.innerHTML = AppState.canvas.showNotes ? plan.notes.map(nt => {
+          const title = nt.title ?? '討論便利貼';
+          if (nt.collapsed) {
+            return `
+              <div data-note-id="${nt.id}" style="left:${nt.x}px;top:${nt.y}px;" onpointerdown="CanvasController.startNoteDrag(event,'${nt.id}')"
+                title="${UIController.escapeAttr([title || '討論便利貼', nt.text?.slice(0, 40)].filter(Boolean).join('：'))}（點選展開，拖曳移動）"
+                class="pointer-events-auto absolute w-9 h-9 rounded-xl bg-amber-100/95 hover:bg-amber-200/95 border border-amber-300 shadow-md text-amber-900 flex items-center justify-center cursor-pointer transition-colors">
+                <span class="material-icons">sticky_note_2</span>
+              </div>`;
+          }
+          return `
+            <div data-note-id="${nt.id}" style="left:${nt.x}px;top:${nt.y}px;" onpointerdown="CanvasController.startNoteDrag(event,'${nt.id}')"
+              class="pointer-events-auto absolute w-48 rounded-xl bg-amber-50/95 border border-amber-300/90 shadow-md overflow-hidden cursor-move">
+              <div class="px-1.5 py-1 bg-amber-200/75 flex items-center gap-1 text-amber-900">
+                <button type="button" onpointerdown="event.stopPropagation()" onclick="CanvasController.toggleNoteCollapse('${nt.id}',event)" title="折疊便利貼"
+                  class="w-5 h-5 rounded hover:bg-amber-300/80 flex items-center justify-center shrink-0 cursor-pointer"><span class="material-icons icon-sm">sticky_note_2</span></button>
+                <input type="text" value="${UIController.escapeAttr(title)}" placeholder="討論便利貼" ${ro}
+                  onpointerdown="CanvasController.handleNoteInputPointerDown(event,'${nt.id}')" oninput="CanvasController.updateNoteField('${nt.id}','title',this.value)"
+                  class="min-w-0 flex-1 bg-transparent text-[11px] font-bold text-amber-900 placeholder:text-amber-700/60 focus:outline-none focus:bg-amber-50/70 rounded px-1 py-0.5 select-text cursor-text">
+                <button type="button" onpointerdown="event.stopPropagation()" onclick="CanvasController.deleteNote('${nt.id}',event)" title="刪除便利貼"
+                  class="w-5 h-5 rounded hover:bg-amber-300/80 flex items-center justify-center shrink-0 cursor-pointer"><span class="material-icons icon-xs">close</span></button>
+              </div>
+              <textarea rows="3" placeholder="在此輸入走線備註或討論事項..." ${ro}
+                onpointerdown="CanvasController.handleNoteInputPointerDown(event,'${nt.id}')" oninput="CanvasController.updateNoteField('${nt.id}','text',this.value)"
+                class="w-full p-2 bg-transparent text-xs text-amber-950 placeholder:text-amber-800/45 focus:outline-none resize-none leading-snug select-text cursor-text">${UIController.escapeHtml(nt.text || '')}</textarea>
+            </div>`;
+        }).join('') : '';
+      },
+
+      updateNoteField(noteId, field, value) {
+        const plan = PlanManager.getCurrentPlan();
+        const note = plan && !plan.isLocked && plan.notes.find(n => n.id === noteId);
+        if (note) { note[field] = value; PlanManager.saveToStorage(); }
+      },
+
+      toggleNoteCollapse(noteId, event) {
+        if (event) event.stopPropagation();
+        const plan = PlanManager.getCurrentPlan();
+        const note = plan?.notes.find(n => n.id === noteId);
+        if (!note) return;
+        note.collapsed = !note.collapsed;
+        this.renderNotes();
+        this.renderCables();
+        if (!plan.isLocked) PlanManager.saveToStorage();
+      },
+
+      deleteNote(noteId, event) {
+        if (event) event.stopPropagation();
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        const removedCables = new Set(plan.cables.filter(c => c.from === noteId || c.to === noteId).map(c => c.id));
+        plan.notes = plan.notes.filter(n => n.id !== noteId);
+        plan.cables = plan.cables.filter(c => !removedCables.has(c.id));
+        const sel = AppState.canvas.selectedEntity;
+        if (sel?.id === noteId || (sel?.type === 'cable' && removedCables.has(sel.id))) {
+          AppState.canvas.selectedEntity = null;
+          InspectorController.close();
+        }
+        this.renderNotes();
+        this.renderCables();
+        LayerController.render();
+        PlanManager.saveToStorage();
+      }
+    };
+
+    /* ============================================================================
+     * InspectorController：右側屬性面板（器材節點純唯讀＋接端性能建檔＋額外器材註銷）
+     * ============================================================================ */
+    const InspectorController = {
+      pendingDeleteCustomId: null,
+      pendingDeleteTimer: null,
+      isOpen: () => !document.getElementById('inspectorPanel')?.classList.contains('hidden'),
+
+      clearPendingDelete() {
+        this.pendingDeleteCustomId = null;
+        clearTimeout(this.pendingDeleteTimer);
+        this.pendingDeleteTimer = null;
+      },
+
+      open(type, id) {
+        const plan = PlanManager.getCurrentPlan();
+        const panel = document.getElementById('inspectorPanel');
+        const title = document.getElementById('inspectorTitle');
+        const body = document.getElementById('inspectorBody');
+        if (!plan || !panel || !title || !body) return;
+
+        this.clearPendingDelete();
+        if (!AppState.sidebarVisible) UIController.toggleSidebar(true);
+
+        if (type === 'node') {
+          const node = plan.nodes.find(n => n.id === id);
+          if (!node) return;
+          DeviceSpecService.resetEditorState(node.id);
+          const isCustom = Boolean(node.isCustom || String(node.sourceKey || '').startsWith('custom_'));
+          title.textContent = isCustom ? '額外器材節點屬性' : '器材節點屬性';
+          const linkedCount = plan.cables.filter(c => c.from === id || c.to === id).length;
+          body.innerHTML = `
+            <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+              <span class="node-icon-neutral flex items-center justify-center shrink-0">${node.iconHtml}</span>
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-bold text-slate-900 truncate">${UIController.escapeHtml(node.alias)}</span>
+                  ${isCustom ? '<span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-semibold">額外</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 truncate">${UIController.escapeHtml(node.item)} · ${UIController.escapeHtml(node.category)}</div>
+              </div>
+            </div>
+            <div class="space-y-2.5">
+              <div><div class="font-semibold text-slate-500 mb-1">畫布顯示代稱</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-800 font-medium break-words">${UIController.escapeHtml(node.alias || '—')}</div></div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><div class="font-semibold text-slate-500 mb-1">原始位置</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700">${UIController.escapeHtml(node.location || '—')}</div></div>
+                <div><div class="font-semibold text-slate-500 mb-1">清冊狀態</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700">${UIController.escapeHtml(node.status || '正常')}</div></div>
+              </div>
+              ${node.model ? `<div><div class="font-semibold text-slate-500 mb-1">廠牌型號</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 font-mono break-words">${UIController.escapeHtml(node.model)}</div></div>` : ''}
+              ${node.manualUrl ? `<a href="${UIController.escapeAttr(node.manualUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-600 hover:underline font-medium"><span class="material-icons icon-sm">menu_book</span>開啟原廠說明書 / 教學</a>` : ''}
+              <div><div class="font-semibold text-slate-500 mb-1">配置備註</div><div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 whitespace-pre-wrap break-words min-h-[44px]">${UIController.escapeHtml(node.note || '—')}</div></div>
+              <div class="text-[11px] text-slate-400">已連接訊號線：${linkedCount} 條</div>
+            </div>
+            ${DeviceSpecService.renderInspectorSection(node)}
+            <div class="pt-2 border-t border-slate-100 space-y-2">
+              <button type="button" onclick="CanvasController.returnNodeToCatalog('${node.id}')" class="w-full py-2 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition-colors cursor-pointer">撤回器材庫</button>
+              ${isCustom ? `<button type="button" id="deleteCustomEquipBtn" onclick="InspectorController.requestDeleteCustomEquipment('${node.id}')" class="btn-danger flex items-center justify-center gap-1.5"><span class="material-icons icon-md">delete_forever</span><span id="deleteCustomEquipLabel">刪除（註銷雲端額外器材）</span></button>` : ''}
+            </div>`;
+        } else if (type === 'cable') {
+          DeviceSpecService.resetEditorState(null);
+          const cable = plan.cables.find(c => c.id === id);
+          if (!cable) return;
+          title.textContent = '訊號連線屬性';
+          body.innerHTML = `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 font-semibold text-slate-800">${UIController.escapeHtml(PlanManager.getEntityLabel(plan, cable.from))} → ${UIController.escapeHtml(PlanManager.getEntityLabel(plan, cable.to))}</div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1.5">訊號類型</label>
+              <div class="grid grid-cols-2 gap-1.5">
+                ${Object.entries(Config.CABLE_TYPES).map(([k, i]) => {
+                  const active = cable.type === k;
+                  return `<button type="button" onclick="InspectorController.updateCableType('${cable.id}','${k}')" style="${active ? `background-color:${i.color};border-color:${i.color};` : `border-color:${i.color};`}"
+                    class="py-2 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer ${active ? 'text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-slate-50'}"><span>${i.shortLabel}</span></button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">線材規格 / 備註</label>
+              <input type="text" value="${UIController.escapeAttr(cable.note || '')}" placeholder="例如：XLR 15m / SDI"
+                oninput="InspectorController.updateCableNote('${cable.id}',this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
+            </div>
+            <div class="pt-2 border-t border-slate-100"><button type="button" onclick="InspectorController.deleteCable('${cable.id}')" class="btn-danger">刪除連線</button></div>`;
+        } else if (type === 'zone') {
+          DeviceSpecService.resetEditorState(null);
+          const zone = plan.zones.find(z => z.id === id);
+          if (!zone) return;
+          title.textContent = '場地區域框屬性';
+          body.innerHTML = `
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">區域名稱</label>
+              <input type="text" value="${UIController.escapeAttr(zone.label)}" oninput="InspectorController.updateZoneLabel('${zone.id}',this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
+            </div>
+            <button type="button" onclick="CanvasController.deleteZone('${zone.id}')" class="btn-danger">刪除區域框</button>`;
+        }
+        panel.classList.remove('hidden');
+      },
+
+      close() {
+        this.clearPendingDelete();
+        DeviceSpecService.resetEditorState(null);
+        document.getElementById('inspectorPanel')?.classList.add('hidden');
+      },
+
+      async requestDeleteCustomEquipment(nodeId) {
+        const plan = PlanManager.getCurrentPlan();
+        const node = plan?.nodes.find(n => n.id === nodeId);
+        if (!node) return;
+        if (plan.isLocked) return UIController.showToast('此方案已鎖定定案，無法刪除器材');
+
+        if (this.pendingDeleteCustomId !== nodeId) {
+          this.clearPendingDelete();
+          this.pendingDeleteCustomId = nodeId;
+          const label = document.getElementById('deleteCustomEquipLabel');
+          if (label) label.textContent = '再次點擊確認從雲端永久刪除';
+          this.pendingDeleteTimer = setTimeout(() => {
+            this.clearPendingDelete();
+            const el = document.getElementById('deleteCustomEquipLabel');
+            if (el) el.textContent = '刪除（註銷雲端額外器材）';
+          }, 3500);
+          return;
+        }
+
+        this.clearPendingDelete();
+        const customKey = node.sourceKey;
+        if (!(await CloudService.deleteCustomEquipment(customKey))) return;
+        AppState.customCatalog = AppState.customCatalog.filter(it => DataService.getSourceKey(it) !== customKey);
+        plan.nodes = plan.nodes.filter(n => n.id !== nodeId);
+        plan.cables = plan.cables.filter(c => c.from !== nodeId && c.to !== nodeId);
+        AppState.canvas.selectedEntity = null;
+        CanvasController.clearNodePortState(nodeId);
+        this.close();
+        PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
+        UIController.showToast(`已從雲端註銷並刪除額外器材：${node.alias}`);
+      },
+
+      updateCableType(cableId, newType) {
+        const plan = PlanManager.getCurrentPlan(), cable = plan?.cables.find(c => c.id === cableId);
+        if (!cable || plan.isLocked) return;
+        cable.type = newType;
+        AppState.canvas.visibleCableTypes.add(newType);
+        CanvasController.renderCables();
+        LayerController.render();
+        this.open('cable', cableId);
+        PlanManager.saveToStorage();
+      },
+
+      updateCableNote(cableId, note) {
+        const plan = PlanManager.getCurrentPlan(), cable = plan?.cables.find(c => c.id === cableId);
+        if (cable && !plan.isLocked) { cable.note = note; PlanManager.saveToStorage(); }
+      },
+
+      deleteCable(cableId) {
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        plan.cables = plan.cables.filter(c => c.id !== cableId);
+        AppState.canvas.selectedEntity = null;
+        this.close();
+        CanvasController.renderCables();
+        LayerController.render();
+        PlanManager.saveToStorage();
+      },
+
+      updateZoneLabel(zoneId, label) {
+        const plan = PlanManager.getCurrentPlan(), zone = plan?.zones.find(z => z.id === zoneId);
+        if (zone && !plan.isLocked) { zone.label = label; CanvasController.renderZones(); PlanManager.saveToStorage(); }
+      }
+    };
+
+    /* ============================================================================
+     * UIController：下拉選單、彈窗、側邊欄收合與整合式頂部狀態鈕
+     * ============================================================================ */
+    const UIController = {
+      toastTimer: null,
+      statusState: { syncState: 'loading', syncText: '同步中', syncDetail: '點擊重新同步 DragManage 試算表', saveText: '已自動儲存', savePending: false },
+
+      setUnifiedSyncStatus(state, message) {
+        this.statusState.syncState = state;
+        this.statusState.syncText = message || (state === 'live' ? '已同步' : state === 'loading' ? '同步中' : '範例資料');
+        this.renderUnifiedStatus();
+      },
+      setUnifiedSyncDetail(detail) {
+        this.statusState.syncDetail = detail || '點擊重新同步 DragManage 試算表';
+        this.renderUnifiedStatus();
+      },
+      setUnifiedSaveStatus(text, isPending = false) {
+        this.statusState.saveText = text || '已自動儲存';
+        this.statusState.savePending = Boolean(isPending);
+        this.renderUnifiedStatus();
+      },
+
+      renderUnifiedStatus() {
+        const { syncState, syncText, syncDetail, saveText, savePending } = this.statusState;
+        const dot = document.getElementById('syncDot');
+        if (dot) {
+          dot.className = `w-2 h-2 rounded-full shrink-0 ${
+            (syncState === 'loading' || savePending) ? 'bg-amber-400 animate-pulse' : syncState === 'offline' ? 'bg-rose-500' : 'bg-emerald-500'
+          }`;
+        }
+        const label = document.getElementById('syncLabel');
+        if (label) {
+          const compactSave = { '雲端已自動儲存': '雲端已存', '本機已自動儲存': '本機已存', '已自動儲存': '已存' }[saveText] || saveText;
+          label.textContent = `${syncText.replace(/\s*\(\d+\)$/, '')} · ${compactSave}`;
+        }
+        const btn = document.getElementById('syncStatusBtn');
+        if (btn) btn.title = `${syncText}｜${saveText}\n${syncDetail}`;
+      },
+
+      toggleSidebar(forceOpen = null) {
+        const sidebar = document.getElementById('equipmentSidebar');
+        if (!sidebar) return;
+        AppState.sidebarVisible = forceOpen !== null ? Boolean(forceOpen) : !AppState.sidebarVisible;
+        sidebar.classList.toggle('hidden', !AppState.sidebarVisible);
+        document.getElementById('sidebarToggleIcon').textContent = AppState.sidebarVisible ? 'chevron_right' : 'chevron_left';
+        document.getElementById('sidebarToggleLabel').textContent = AppState.sidebarVisible ? '隱藏' : '工具';
+        document.getElementById('sidebarToggleBtn').title = AppState.sidebarVisible ? '隱藏右側工具欄' : '展開右側工具欄';
+      },
+
+      toggleDropdown(menuId, event) {
+        if (event) event.stopPropagation();
+        const target = document.getElementById(menuId);
+        if (!target) return;
+        const wasHidden = target.classList.contains('hidden');
+        this.closeAllDropdowns();
+        if (wasHidden) target.classList.remove('hidden');
+      },
+
+      closeAllDropdowns() {
+        ['mainBrandMenu', 'planSwitcherMenu'].forEach(id => document.getElementById(id)?.classList.add('hidden'));
+      },
+
+      openModal: (id) => document.getElementById(id)?.classList.remove('hidden'),
+      closeModal: (id) => document.getElementById(id)?.classList.add('hidden'),
+
+      openShareModal() {
+        this.closeAllDropdowns();
+        const ta = document.getElementById('planSummaryText');
+        if (ta) ta.value = PlanManager.generateSummaryText();
+        this.openModal('shareModal');
+      },
+
+      openCustomEquipmentModal() {
+        this.openModal('customEquipmentModal');
+        setTimeout(() => document.getElementById('customAliasInput')?.focus(), 50);
+      },
+
+      showToast(msg) {
+        const el = document.getElementById('toastBanner');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden', 'toast-enter');
+        void el.offsetWidth;
+        el.classList.add('toast-enter');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+      },
+
+      escapeHtml: (str) => String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
+      escapeAttr(str) { return this.escapeHtml(str).replace(/\\/g, '\\\\'); }
+    };
+
+    // 全域點擊關閉下拉選單與鍵盤快捷鍵
+    document.addEventListener('click', () => UIController.closeAllDropdowns());
+    document.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.key === 'Escape') {
+        if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
+        AppState.canvas.radialMenuNodeId = null;
+        CanvasController.setTool('select');
+        CanvasController.renderRadialMenu();
+        UIController.closeAllDropdowns();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        const sel = AppState.canvas.selectedEntity;
+        if (!sel) return;
+        if (sel.type === 'node') CanvasController.returnNodeToCatalog(sel.id);
+        else if (sel.type === 'cable') InspectorController.deleteCable(sel.id);
+        else if (sel.type === 'zone') CanvasController.deleteZone(sel.id);
+        else if (sel.type === 'note') CanvasController.deleteNote(sel.id);
+      }
+    });
+
+    // 啟動初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      PlanManager.init();
+      CanvasController.init();
+      requestAnimationFrame(() => CanvasController.fitToContent());
+      DataService.init(false);
+      CloudService.initCustomEquipmentSync();
+      DeviceSpecService.initSync();
+      CloudService.checkUrlPlanParam();
+    });
+  </script>
+</body>
+</html>
