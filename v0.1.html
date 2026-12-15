@@ -2304,7 +2304,7 @@
         if (AppState.canvas.activeTool === 'zone' && plan && !plan.isLocked) {
           const pt = this.screenToWorld(e.clientX, e.clientY);
           AppState.canvas.showZones = true;
-          const zone = { id: Utils.uid('zone'), label: '場地區域（點擊編輯）', x: Math.round(pt.x - 130), y: Math.round(pt.y - 85), w: 260, h: 170 };
+          const zone = { id: Utils.uid('zone'), label: '場地區域（按我編輯）', x: Math.round(pt.x - 130), y: Math.round(pt.y - 85), w: 260, h: 170 };
           plan.zones.push(zone);
           AppState.canvas.selectedEntity = { type: 'zone', id: zone.id };
           this.setTool('select');
@@ -2421,7 +2421,9 @@
 
       startZoneDrag(e, zoneId, isResize = false) {
         if (this.touchPointers.size >= 2) return;
+        if (e.target.tagName === 'INPUT') return;
         e.stopPropagation();
+        if (document.activeElement?.matches?.('[data-zone-label-input]')) document.activeElement.blur();
         const zone = PlanManager.getCurrentPlan()?.zones.find(z => z.id === zoneId);
         if (!zone) return;
         AppState.canvas.selectedEntity = { type: 'zone', id: zoneId };
@@ -2624,16 +2626,25 @@
       renderZones() {
         const layer = document.getElementById('zonesLayer'), plan = PlanManager.getCurrentPlan();
         if (!layer || !plan) return;
+        const ro = plan.isLocked ? 'readonly' : '';
         layer.innerHTML = AppState.canvas.showZones ? plan.zones.map(z => {
           const isSel = AppState.canvas.selectedEntity?.type === 'zone' && AppState.canvas.selectedEntity?.id === z.id;
           return `
             <div data-zone-id="${z.id}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;"
               onpointerdown="CanvasController.startZoneDrag(event, '${z.id}', false)" ondblclick="InspectorController.open('zone', '${z.id}')"
               class="pointer-events-auto absolute rounded-2xl border-2 border-dashed ${isSel ? 'border-slate-700 bg-slate-200/45 shadow-sm' : 'border-slate-300/90 bg-slate-100/55'} transition-colors cursor-move group">
-              <div class="px-3 py-1.5 flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-slate-600 truncate">${UIController.escapeHtml(z.label)}</span>
-                <button type="button" onclick="event.stopPropagation();CanvasController.deleteZone('${z.id}')" title="移除區域框"
-                  class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center cursor-pointer transition-opacity">
+              <div class="px-2.5 py-1.5 flex items-center justify-between gap-1.5">
+                <input type="text" data-zone-label-input value="${UIController.escapeAttr(z.label)}" placeholder="場地區域（按我編輯）" ${ro}
+                  onpointerdown="event.stopPropagation()"
+                  ondblclick="event.stopPropagation()"
+                  onfocus="CanvasController.handleZoneLabelFocus(this)"
+                  oninput="CanvasController.updateZoneLabelInline('${z.id}', this.value)"
+                  onblur="CanvasController.commitZoneLabelInline('${z.id}', this)"
+                  onkeydown="CanvasController.handleZoneLabelKeydown(event, this)"
+                  title="點擊直接編輯區域名稱"
+                  class="min-w-0 flex-1 bg-transparent hover:bg-white/60 focus:bg-white/95 border border-transparent focus:border-slate-400 rounded-md px-1.5 py-0.5 text-xs font-bold text-slate-700 placeholder:text-slate-400 focus:outline-none select-text cursor-text transition-colors" />
+                <button type="button" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation();CanvasController.deleteZone('${z.id}')" title="移除區域框"
+                  class="opacity-0 group-hover:opacity-100 w-5 h-5 rounded-md hover:bg-rose-100 text-slate-400 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-opacity">
                   <span class="material-icons icon-xs">close</span>
                 </button>
               </div>
@@ -2643,6 +2654,40 @@
               </div>
             </div>`;
         }).join('') : '';
+      },
+
+      handleZoneLabelFocus(el) {
+        if (!el || el.readOnly) return;
+        const v = el.value.trim();
+        if (v === '場地區域（按我編輯）' || v === '場地區域（點擊編輯）') {
+          requestAnimationFrame(() => el.select());
+        }
+      },
+
+      updateZoneLabelInline(zoneId, value) {
+        const plan = PlanManager.getCurrentPlan();
+        const zone = plan && !plan.isLocked && plan.zones.find(z => z.id === zoneId);
+        if (zone) {
+          zone.label = value;
+          PlanManager.saveToStorage();
+        }
+      },
+
+      commitZoneLabelInline(zoneId, el) {
+        const plan = PlanManager.getCurrentPlan();
+        const zone = plan && !plan.isLocked && plan.zones.find(z => z.id === zoneId);
+        if (!zone) return;
+        const trimmed = String(el?.value ?? '').trim();
+        zone.label = trimmed || '場地區域（按我編輯）';
+        if (el && el.value !== zone.label) el.value = zone.label;
+        PlanManager.saveToStorage();
+      },
+
+      handleZoneLabelKeydown(e, el) {
+        if (e.key === 'Enter' || e.key === 'Escape') {
+          e.preventDefault();
+          el.blur();
+        }
       },
 
       deleteZone(zoneId) {
