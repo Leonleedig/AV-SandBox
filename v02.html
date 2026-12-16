@@ -130,7 +130,7 @@
       overflow: hidden;
     }
 
-    /* 圓周拉線點與 2×2 選單進場動效 */
+    /* 圓周拉線點與選單進場動效 */
     .port-dot {
       opacity: 0;
       pointer-events: none;
@@ -385,7 +385,7 @@
           <div class="font-semibold text-slate-700 flex items-center gap-1">
             <span class="material-icons icon-sm text-slate-400">tips_and_updates</span><span>拉線與檢視小提示</span>
           </div>
-          <p class="leading-relaxed">• 點擊器材圓周上的 <span class="font-semibold text-slate-700">+</span> 拉線點即可選擇音訊、影像、無線或電控連線。</p>
+          <p class="leading-relaxed">• 點擊器材圓周上的 <span class="font-semibold text-slate-700">+</span> 拉線點即可依該器材接端規格選擇對應連線（未建檔器材顯示全部選項）。</p>
           <p class="leading-relaxed">• 切換至右側 <span class="font-semibold text-slate-700">「圖層」</span> 分頁，可自由勾選各器材分類、連線性質、區域框與便利貼的顯示狀態。</p>
         </div>
       </div>
@@ -631,7 +631,27 @@
      * Utils & Config & AppState
      * ============================================================================ */
     const Utils = {
-      uid: (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      uid: (prefix = 'id') => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      sanitizeWaypoints: (wps) => Array.isArray(wps)
+        ? wps.filter(wp => wp && Number.isFinite(Number(wp.x)) && Number.isFinite(Number(wp.y)))
+             .map(wp => ({ x: Math.round(Number(wp.x)), y: Math.round(Number(wp.y)) }))
+        : [],
+      traceRoundedPolyline(pts, { moveTo, lineTo, quadTo }, radius = 18) {
+        if (!pts?.length) return;
+        moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length - 1; i++) {
+          const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
+          const d1 = Math.hypot(p1.x - p0.x, p1.y - p0.y), d2 = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          const r = Math.min(radius, d1 * 0.45, d2 * 0.45);
+          if (d1 > 0.001 && d2 > 0.001 && r > 0.5) {
+            lineTo(p1.x - ((p1.x - p0.x) / d1) * r, p1.y - ((p1.y - p0.y) / d1) * r);
+            quadTo(p1.x, p1.y, p1.x + ((p2.x - p1.x) / d2) * r, p1.y + ((p2.y - p1.y) / d2) * r);
+          } else {
+            lineTo(p1.x, p1.y);
+          }
+        }
+        lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      }
     };
 
     const Config = {
@@ -645,10 +665,17 @@
       TAB_COLLAPSE_THRESHOLD: 4,
       NODE_RADIUS: 34,
 
+      // 連線類型與接端設定項 1-to-1 對應：
+      // audio    -> 音訊 (domain: audio)
+      // video    -> 視訊 (domain: video)
+      // wireless -> 網路：Wi-Fi (domain: network, sub: wifi)
+      // network  -> 網路：乙太 (domain: network, sub: ethernet)
+      // power    -> 電控 (domain: power)
       CABLE_TYPES: {
-        audio:    { label: '音訊線',   shortLabel: '音訊', icon: 'graphic_eq', color: '#2563eb', dash: '',    marker: 'url(#arrow-audio)' },
-        video:    { label: '影像線',   shortLabel: '影像', icon: 'videocam',   color: '#059669', dash: '',    marker: 'url(#arrow-video)' },
-        wireless: { label: '無線傳輸', shortLabel: '無線', icon: 'wifi',       color: '#9333ea', dash: '6,4', marker: 'url(#arrow-wireless)', animated: true },
+        audio:    { label: '音訊線',    shortLabel: '音訊', icon: 'graphic_eq', color: '#2563eb', dash: '',    marker: 'url(#arrow-audio)' },
+        video:    { label: '影像線',    shortLabel: '影像', icon: 'videocam',   color: '#059669', dash: '',    marker: 'url(#arrow-video)' },
+        wireless: { label: '無線傳輸',  shortLabel: '無線', icon: 'wifi',       color: '#9333ea', dash: '6,4', marker: 'url(#arrow-wireless)', animated: true },
+        network:  { label: '乙太網路',  shortLabel: '乙太', icon: 'lan',        color: '#0d9488', dash: '',    marker: 'url(#arrow-network)' },
         power:    { label: '電源/控制', shortLabel: '電控', icon: 'bolt',       color: '#d97706', dash: '3,3', marker: 'url(#arrow-power)' }
       },
       CATEGORY_COLORS: { '音控': '#2563eb', '媒體': '#059669', '攝錄': '#7c3aed', '固定設備': '#475569' },
@@ -912,7 +939,8 @@
             fromPortId: c.fromPortId ? String(c.fromPortId) : null,
             toPortId: c.toPortId ? String(c.toPortId) : null,
             isBi: Boolean(c.isBi),
-            compatStatus: c.compatStatus === 'warn' ? 'warn' : 'ok'
+            compatStatus: c.compatStatus === 'warn' ? 'warn' : 'ok',
+            waypoints: Utils.sanitizeWaypoints(c.waypoints)
           })),
           zones: toList(src.zones).filter(Boolean).map((z, idx) => ({
             id: String(z.id || Utils.uid(`zone_${idx}`)),
@@ -933,9 +961,7 @@
         };
       },
 
-      setAutoSaveIndicator(text, isPending = false) {
-        UIController.setUnifiedSaveStatus(text, isPending);
-      },
+      setAutoSaveIndicator: (text, isPending = false) => UIController.setUnifiedSaveStatus(text, isPending),
 
       saveToStorage(skipCloudAutoSave = false) {
         const plan = this.getCurrentPlan();
@@ -1216,16 +1242,9 @@
         const { visibleNodes, visibleEndpointMap, visibleCables, angleMap } = CanvasController.getVisibleGraph(plan);
         const visibleZones = AppState.canvas.showZones ? plan.zones : [];
         const visibleNotes = AppState.canvas.showNotes ? plan.notes : [];
-        if (!visibleNodes.length && !visibleZones.length && !visibleNotes.length) {
-          return UIController.showToast('目前畫布沒有可見項目可匯出');
-        }
-
-        const R = Config.NODE_RADIUS;
-        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        const expand = (x1, y1, x2, y2) => { minX = Math.min(minX, x1); minY = Math.min(minY, y1); maxX = Math.max(maxX, x2); maxY = Math.max(maxY, y2); };
-        visibleZones.forEach(z => expand(z.x, z.y, z.x + z.w, z.y + z.h));
-        visibleNodes.forEach(n => expand(n.x - R - 12, n.y - R - 12, n.x + R + 12, n.y + R + 12));
-        visibleNotes.forEach(nt => expand(nt.x, nt.y, nt.x + (nt.collapsed ? 36 : 192), nt.y + (nt.collapsed ? 36 : 115)));
+        const bounds = CanvasController.getContentBounds(plan, { includeWaypoints: true, nodePad: 12 });
+        if (!bounds) return UIController.showToast('目前畫布沒有可見項目可匯出');
+        const { minX, minY, maxX, maxY } = bounds, R = Config.NODE_RADIUS;
 
         const pad = 70, headerH = 68;
         const width = Math.max(760, Math.ceil(maxX - minX + pad * 2));
@@ -1295,14 +1314,25 @@
           const fromE = visibleEndpointMap.get(c.from), toE = visibleEndpointMap.get(c.to);
           if (!fromE || !toE) return;
           const { startAngle, endAngle } = angleMap.get(c.id) || { startAngle: 0, endAngle: Math.PI };
-          const { sx, sy, ex, ey, c1x, c1y, c2x, c2y } = CanvasController.computeCableGeometry(fromE, toE, startAngle, endAngle, offsetX, offsetY);
+          const geom = CanvasController.computeCableGeometry(fromE, toE, startAngle, endAngle, offsetX, offsetY, c.waypoints || []);
           const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
           ctx.strokeStyle = style.color; ctx.lineWidth = 2.6;
           ctx.setLineDash(style.dash ? style.dash.split(',').map(Number) : []);
-          ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey); ctx.stroke();
+          ctx.beginPath();
+          if (geom.isPolyline) {
+            Utils.traceRoundedPolyline(geom.points, {
+              moveTo: (x, y) => ctx.moveTo(x, y),
+              lineTo: (x, y) => ctx.lineTo(x, y),
+              quadTo: (cx, cy, x, y) => ctx.quadraticCurveTo(cx, cy, x, y)
+            });
+          } else {
+            ctx.moveTo(geom.sx, geom.sy);
+            ctx.bezierCurveTo(geom.c1x, geom.c1y, geom.c2x, geom.c2y, geom.ex, geom.ey);
+          }
+          ctx.stroke();
           ctx.setLineDash([]);
-          drawArrow(ex, ey, Math.atan2(ey - c2y, ex - c2x), style.color);
-          if (c.isBi) drawArrow(sx, sy, Math.atan2(sy - c1y, sx - c1x), style.color);
+          drawArrow(geom.ex, geom.ey, geom.endTangentAngle, style.color);
+          if (c.isBi) drawArrow(geom.sx, geom.sy, geom.startTangentAngle, style.color);
         });
 
         // 圓形器材節點（圖標同步放大 120% 至 22px）
@@ -1402,7 +1432,8 @@
             fromPortId: c.fromPortId ? String(c.fromPortId) : null,
             toPortId: c.toPortId ? String(c.toPortId) : null,
             isBi: Boolean(c.isBi),
-            compatStatus: c.compatStatus === 'warn' ? 'warn' : 'ok'
+            compatStatus: c.compatStatus === 'warn' ? 'warn' : 'ok',
+            waypoints: Utils.sanitizeWaypoints(c.waypoints)
           })),
           zones: (plan.zones || []).map(z => ({
             id: String(z.id), label: String(z.label || '場地區域'),
@@ -1794,10 +1825,11 @@
       SUB_OPTIONS: {
         audio:   [ { v: '', t: '通用' }, { v: 'xlr', t: 'XLR' }, { v: '6.3mm', t: '6.3mm' }, { v: '3.5mm', t: '3.5mm' } ],
         video:   [ { v: '', t: '通用' }, { v: 'hdmi', t: 'HDMI' }, { v: 'wifi', t: 'Wi-Fi' }, { v: 'ethernet', t: '乙太' } ],
-        network: [ { v: '', t: '通用' }, { v: 'wifi', t: 'Wi-Fi' }, { v: 'ethernet', t: '乙太' } ]
+        network: [ { v: '', t: '通用' }, { v: 'wifi', t: 'Wi-Fi' }, { v: 'ethernet', t: '乙太' } ],
+        power:   [ { v: '', t: '通用' }, { v: 'ac', t: 'AC 電源' }, { v: 'dmx', t: 'DMX' }, { v: 'rs232', t: 'RS-232' } ]
       },
       DIR_TEXT: { in: '輸入', out: '輸出', bi: '雙向' },
-      DOM_TEXT: { audio: '音訊', video: '視訊', network: '網路' },
+      DOM_TEXT: { audio: '音訊', video: '視訊', network: '網路', power: '電控' },
 
       isEditing: false,
       draftQty: 1, // 0 代表不限 (∞)
@@ -1917,7 +1949,7 @@
           : `<span class="text-[11px] text-slate-400">無限制</span>`;
 
         const listHtml = !ports.length
-          ? `<div class="py-1.5 text-[11px] text-slate-400">尚未登記（維持自由拉線）</div>`
+          ? `<div class="py-1.5 text-[11px] text-slate-400">尚未登記（假設全連線選項皆可用）</div>`
           : ports.map((p, idx) => {
               const subLabel = PortBehaviorEngine.getSubLabel(p.domain, p.sub);
               const totalLabel = p.isUnlimited ? '∞' : `${p.count}`;
@@ -1975,6 +2007,7 @@
                   <option value="audio">音訊</option>
                   <option value="video">視訊</option>
                   <option value="network">網路</option>
+                  <option value="power">電控</option>
                 </select>
                 <select id="specSelSub" aria-label="細分選項"
                   class="flex-1 min-w-0 px-1.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700 focus:outline-none focus:border-slate-500 cursor-pointer">
@@ -2057,23 +2090,38 @@
 
     /* ============================================================================
      * PortBehaviorEngine：器材節點接端相容性與孔數即時判定引擎
+     * 1. 拉線選項與接端設定項連動，已建檔器材只顯示存有的接端選項
+     * 2. 未定義接端設定的器材，假設所有連線選項皆可用
+     * 3. 拉線選項「無線 (wireless)」精準對應接端設定「網路：wifi」
      * ============================================================================ */
     const PortBehaviorEngine = {
-      // 主網頁 Config.CABLE_TYPES 鍵值對應至 device_specs 訊號域
-      // power（電源/控制）設為 null，不套用訊號孔數限制以維持既有相容性
-      CABLE_TYPE_TO_DOMAIN: {
-        audio: 'audio',
-        video: 'video',
-        wireless: 'network',
-        network: 'network',
-        power: null
+      // 各連線類型對應的接端規格條件（domain 與必要細分 sub）
+      CABLE_TYPE_MATCHERS: {
+        audio:    { domain: 'audio',   requiredSub: null },
+        video:    { domain: 'video',   requiredSub: null },
+        wireless: { domain: 'network', requiredSub: 'wifi' },     // 無線 ↔ 網路：Wi-Fi
+        network:  { domain: 'network', requiredSub: 'ethernet' }, // 乙太 ↔ 網路：乙太
+        power:    { domain: 'power',   requiredSub: null }        // 電控 ↔ 電控
       },
 
-      toDomain(cableType) {
+      getMatcher(cableType) {
         if (!cableType) return null;
-        return Object.prototype.hasOwnProperty.call(this.CABLE_TYPE_TO_DOMAIN, cableType)
-          ? this.CABLE_TYPE_TO_DOMAIN[cableType]
-          : null;
+        return this.CABLE_TYPE_MATCHERS[cableType] || null;
+      },
+
+      /**
+       * 判斷單一接端定義是否符合指定連線類型
+       * - 若 matcher 指定 requiredSub（例如 wireless 要求 wifi），僅接受同 sub 或「通用 (sub: null)」接端
+       */
+      portMatchesCableType(port, cableType) {
+        const matcher = this.getMatcher(cableType);
+        if (!port || !matcher) return false;
+        if (port.domain !== matcher.domain) return false;
+        return matcher.requiredSub ? (!port.sub || port.sub === matcher.requiredSub) : true;
+      },
+
+      matchPorts(ports, cableType, role) {
+        return ports.filter(p => this.portMatchesCableType(p, cableType) && (p.dir === role || p.dir === 'bi'));
       },
 
       getSubLabel(domain, subVal) {
@@ -2107,21 +2155,20 @@
         const fallbackCables = [];
 
         cables.forEach(c => {
-          const domain = this.toDomain(c.type);
-          if (!domain) return;
+          if (!this.getMatcher(c.type)) return;
 
           if (c.from === node.id) {
             if (c.fromPortId && rawPorts.some(p => p.id === c.fromPortId)) {
               usedByPortId[c.fromPortId] = (usedByPortId[c.fromPortId] || 0) + 1;
             } else {
-              fallbackCables.push({ role: 'out', domain });
+              fallbackCables.push({ role: 'out', cableType: c.type });
             }
           }
           if (c.to === node.id) {
             if (c.toPortId && rawPorts.some(p => p.id === c.toPortId)) {
               usedByPortId[c.toPortId] = (usedByPortId[c.toPortId] || 0) + 1;
             } else {
-              fallbackCables.push({ role: 'in', domain });
+              fallbackCables.push({ role: 'in', cableType: c.type });
             }
           }
         });
@@ -2135,7 +2182,7 @@
         // 向下相容尚未記錄 portId 的既有舊方案連線
         fallbackCables.forEach(fc => {
           const match = ports.find(p =>
-            p.domain === fc.domain &&
+            this.portMatchesCableType(p, fc.cableType) &&
             (p.dir === fc.role || p.dir === 'bi') &&
             (p.isUnlimited || p.used < p.count)
           );
@@ -2152,50 +2199,41 @@
       },
 
       /**
-       * 判斷某節點在指定訊號類型的接收孔是否已完全接滿（僅供拉線時顯現 FULL）
+       * 判斷某節點在指定連線類型的接收孔是否已完全接滿（僅供拉線時顯現 FULL）
        */
       isNodeDomainInputFull(node, cableType, cables = []) {
-        const domain = this.toDomain(cableType);
-        if (!domain) return false;
+        if (!this.getMatcher(cableType)) return false;
         const status = this.getNodeStatus(node, cables);
         if (!status.hasSpec) return false;
-
-        const inPorts = status.ports.filter(p => p.domain === domain && (p.dir === 'in' || p.dir === 'bi'));
-        if (!inPorts.length) return false;
-        return inPorts.every(p => !p.isUnlimited && p.remaining === 0);
+        const inPorts = this.matchPorts(status.ports, cableType, 'in');
+        return inPorts.length > 0 && inPorts.every(p => !p.isUnlimited && p.remaining === 0);
       },
 
       /**
-       * 起點拉線選單過濾：回傳各 cableType 的可用狀態
+       * 起點拉線選單過濾：
+       * - 未定義接端設定 (hasSpec === false) → 假設全連線選項皆可用 (visible: true)
+       * - 已定義接端設定 (hasSpec === true)  → 只顯示存有的輸出／雙向接端選項 (visible: outPorts.length > 0)
        */
       getSourceTypeStates(node, cables = []) {
         const status = this.getNodeStatus(node, cables);
         const result = {};
-
         Object.keys(Config.CABLE_TYPES).forEach(cableType => {
-          const domain = this.toDomain(cableType);
-          if (!status.hasSpec || !domain) {
-            result[cableType] = { state: 'unlimited', text: '', remaining: Infinity };
+          if (!status.hasSpec) {
+            result[cableType] = { state: 'unlimited', text: '', remaining: Infinity, visible: true };
             return;
           }
-
-          const outPorts = status.ports.filter(p => p.domain === domain && (p.dir === 'out' || p.dir === 'bi'));
+          const outPorts = this.matchPorts(status.ports, cableType, 'out');
           if (!outPorts.length) {
-            result[cableType] = { state: 'none', text: '無', remaining: 0 };
-            return;
+            result[cableType] = { state: 'none', text: '無', remaining: 0, visible: false };
+          } else if (outPorts.some(p => p.isUnlimited)) {
+            result[cableType] = { state: 'unlimited', text: '∞', remaining: Infinity, visible: true };
+          } else {
+            const totalRem = outPorts.reduce((sum, p) => sum + p.remaining, 0);
+            result[cableType] = totalRem <= 0
+              ? { state: 'full', text: '滿', remaining: 0, visible: true }
+              : { state: 'ok', text: `${totalRem}`, remaining: totalRem, visible: true };
           }
-
-          if (outPorts.some(p => p.isUnlimited)) {
-            result[cableType] = { state: 'unlimited', text: '∞', remaining: Infinity };
-            return;
-          }
-
-          const totalRem = outPorts.reduce((sum, p) => sum + p.remaining, 0);
-          result[cableType] = totalRem <= 0
-            ? { state: 'full', text: '滿', remaining: 0 }
-            : { state: 'ok', text: `${totalRem}`, remaining: totalRem };
         });
-
         return result;
       },
 
@@ -2203,78 +2241,47 @@
        * 終點三級相容判定：回傳 { status: 'ok'|'warn'|'block', note, fromPortId, toPortId, isBi }
        */
       evaluateConnection(fromNode, toNode, cableType, cables = []) {
-        if (!fromNode || !toNode || fromNode.id === toNode.id) {
-          return { status: 'block', note: '' };
-        }
-
-        const domain = this.toDomain(cableType);
-        if (!domain) {
-          return { status: 'ok', note: '', fromPortId: null, toPortId: null, isBi: false };
-        }
+        if (!fromNode || !toNode || fromNode.id === toNode.id) return { status: 'block', note: '' };
+        const matcher = this.getMatcher(cableType);
+        if (!matcher) return { status: 'ok', note: '', fromPortId: null, toPortId: null, isBi: false };
 
         const fromStatus = this.getNodeStatus(fromNode, cables);
         const toStatus = this.getNodeStatus(toNode, cables);
+        const pickAvail = (status, role) => {
+          if (!status.hasSpec) return [];
+          const list = this.matchPorts(status.ports, cableType, role);
+          const avail = list.filter(p => p.isUnlimited || p.remaining > 0);
+          return avail.length ? avail : null;
+        };
 
-        // 1. 起點輸出／雙向埠檢查
-        let fromAvail = [];
-        if (fromStatus.hasSpec) {
-          const fromPorts = fromStatus.ports.filter(p => p.domain === domain && (p.dir === 'out' || p.dir === 'bi'));
-          if (!fromPorts.length) return { status: 'block', note: '' };
-          fromAvail = fromPorts.filter(p => p.isUnlimited || p.remaining > 0);
-          if (!fromAvail.length) return { status: 'block', note: '' };
-        }
+        const fromAvail = pickAvail(fromStatus, 'out');
+        const toAvail = pickAvail(toStatus, 'in');
+        if (fromAvail === null || toAvail === null) return { status: 'block', note: '' };
 
-        // 2. 終點輸入／雙向埠檢查
-        let toAvail = [];
-        if (toStatus.hasSpec) {
-          const toPorts = toStatus.ports.filter(p => p.domain === domain && (p.dir === 'in' || p.dir === 'bi'));
-          if (!toPorts.length) return { status: 'block', note: '' };
-          toAvail = toPorts.filter(p => p.isUnlimited || p.remaining > 0);
-          if (!toAvail.length) return { status: 'block', note: '' };
-        }
-
-        // 3. 任一方未建檔 → 自由模式放行並保留已建檔方 portId 扣孔
+        // 任一方未建檔 → 自由模式放行並保留已建檔方 portId 扣孔
         if (!fromStatus.hasSpec || !toStatus.hasSpec) {
-          const fp = fromAvail[0] || null;
-          const tp = toAvail[0] || null;
-          const isBi = Boolean(
-            (fp && fp.dir === 'bi' && !toStatus.hasSpec) ||
-            (tp && tp.dir === 'bi' && !fromStatus.hasSpec)
-          );
+          const fp = fromAvail[0] || null, tp = toAvail[0] || null;
           return {
-            status: 'ok',
-            note: '',
-            fromPortId: fp ? fp.id : null,
-            toPortId: tp ? tp.id : null,
-            isBi
+            status: 'ok', note: '', fromPortId: fp?.id || null, toPortId: tp?.id || null,
+            isBi: Boolean((fp?.dir === 'bi' && !toStatus.hasSpec) || (tp?.dir === 'bi' && !fromStatus.hasSpec))
           };
         }
 
-        // 4. 雙方皆已建檔：優先尋找完全相容配對（任一端為通用或兩端 sub 一致）
+        // 雙方皆已建檔：優先尋找完全相容配對（任一端為通用或兩端 sub 一致）
         for (const fp of fromAvail) {
           for (const tp of toAvail) {
             if (!fp.sub || !tp.sub || fp.sub === tp.sub) {
-              return {
-                status: 'ok',
-                note: '',
-                fromPortId: fp.id,
-                toPortId: tp.id,
-                isBi: fp.dir === 'bi' && tp.dir === 'bi'
-              };
+              return { status: 'ok', note: '', fromPortId: fp.id, toPortId: tp.id, isBi: fp.dir === 'bi' && tp.dir === 'bi' };
             }
           }
         }
 
-        // 5. 同訊號域但細分接頭不同 → 黃燈放行並自動產生轉接備註
-        const fp = fromAvail[0];
-        const tp = toAvail[0];
-        const note = `需轉接 (${this.getSubLabel(domain, fp.sub)} → ${this.getSubLabel(domain, tp.sub)})`;
+        // 同訊號域但細分接頭不同 → 黃燈放行並自動產生轉接備註
+        const fp = fromAvail[0], tp = toAvail[0];
         return {
           status: 'warn',
-          note,
-          fromPortId: fp.id,
-          toPortId: tp.id,
-          isBi: fp.dir === 'bi' && tp.dir === 'bi'
+          note: `需轉接 (${this.getSubLabel(matcher.domain, fp.sub)} → ${this.getSubLabel(matcher.domain, tp.sub)})`,
+          fromPortId: fp.id, toPortId: tp.id, isBi: fp.dir === 'bi' && tp.dir === 'bi'
         };
       }
     };
@@ -2476,76 +2483,56 @@
         plan.cables.forEach(c => { cableCounts[c.type] = (cableCounts[c.type] || 0) + 1; });
         plan.nodes.forEach(n => { const k = n.category || '未分類'; catCounts[k] = (catCounts[k] || 0) + 1; });
 
+        const renderRow = (checked, onchange, color, labelHtml, count) => `
+          <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
+            <span class="flex items-center gap-2.5 text-slate-700 font-medium">
+              <input type="checkbox" ${checked ? 'checked' : ''} onchange="${onchange}" style="accent-color:${color};" class="rounded cursor-pointer">
+              ${labelHtml}
+            </span>
+            <span class="text-[10px] font-mono text-slate-400">${count}</span>
+          </label>`;
+
+        const renderSectionHeader = (title, groupMethod) => `
+          <div class="flex items-center justify-between px-1 pb-1">
+            <span class="text-[11px] font-bold text-slate-400">${title}</span>
+            <div class="flex items-center gap-1.5 text-[10px]">
+              <button type="button" onclick="LayerController.${groupMethod}(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
+              <span class="text-slate-300">/</span>
+              <button type="button" onclick="LayerController.${groupMethod}(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
+            </div>
+          </div>`;
+
         body.innerHTML = `
           <div>
             <div class="text-[11px] font-bold text-slate-400 px-1 pb-1">場地與標註</div>
             <div class="divide-y divide-slate-100">
-              <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
-                <span class="flex items-center gap-2.5 text-slate-700 font-medium">
-                  <input type="checkbox" ${AppState.canvas.showZones ? 'checked' : ''} onchange="LayerController.toggleZones()" style="accent-color:#475569;" class="rounded cursor-pointer">
-                  <span class="material-icons icon-md text-slate-400">crop_free</span><span>場地區域框</span>
-                </span>
-                <span class="text-[10px] font-mono text-slate-400">${plan.zones.length}</span>
-              </label>
-              <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
-                <span class="flex items-center gap-2.5 text-slate-700 font-medium">
-                  <input type="checkbox" ${AppState.canvas.showNotes ? 'checked' : ''} onchange="LayerController.toggleNotes()" style="accent-color:#d97706;" class="rounded cursor-pointer">
-                  <span class="material-icons icon-md text-amber-500">sticky_note_2</span><span>討論便利貼</span>
-                </span>
-                <span class="text-[10px] font-mono text-slate-400">${plan.notes.length}</span>
-              </label>
+              ${renderRow(AppState.canvas.showZones, 'LayerController.toggleZones()', '#475569', '<span class="material-icons icon-md text-slate-400">crop_free</span><span>場地區域框</span>', plan.zones.length)}
+              ${renderRow(AppState.canvas.showNotes, 'LayerController.toggleNotes()', '#d97706', '<span class="material-icons icon-md text-amber-500">sticky_note_2</span><span>討論便利貼</span>', plan.notes.length)}
             </div>
           </div>
           <div>
-            <div class="flex items-center justify-between px-1 pb-1">
-              <span class="text-[11px] font-bold text-slate-400">連線性質</span>
-              <div class="flex items-center gap-1.5 text-[10px]">
-                <button type="button" onclick="LayerController.setGroupCables(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
-                <span class="text-slate-300">/</span>
-                <button type="button" onclick="LayerController.setGroupCables(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
-              </div>
-            </div>
+            ${renderSectionHeader('連線性質', 'setGroupCables')}
             <div class="divide-y divide-slate-100">
-              ${Object.entries(Config.CABLE_TYPES).map(([key, info]) => `
-                <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
-                  <span class="flex items-center gap-2.5 text-slate-700 font-medium">
-                    <input type="checkbox" ${AppState.canvas.visibleCableTypes.has(key) ? 'checked' : ''} onchange="LayerController.toggleCableType('${key}')" style="accent-color:${info.color};" class="rounded cursor-pointer">
-                    <span>${info.label}</span>
-                  </span>
-                  <span class="text-[10px] font-mono text-slate-400">${cableCounts[key] || 0}</span>
-                </label>`).join('')}
+              ${Object.entries(Config.CABLE_TYPES).map(([k, i]) => renderRow(AppState.canvas.visibleCableTypes.has(k), `LayerController.toggleCableType('${k}')`, i.color, `<span>${i.label}</span>`, cableCounts[k] || 0)).join('')}
             </div>
           </div>
           <div>
-            <div class="flex items-center justify-between px-1 pb-1">
-              <span class="text-[11px] font-bold text-slate-400">器材分類</span>
-              <div class="flex items-center gap-1.5 text-[10px]">
-                <button type="button" onclick="LayerController.setGroupCategories(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button>
-                <span class="text-slate-300">/</span>
-                <button type="button" onclick="LayerController.setGroupCategories(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button>
-              </div>
-            </div>
+            ${renderSectionHeader('器材分類', 'setGroupCategories')}
             <div class="divide-y divide-slate-100">
-              ${cats.map(cat => `
-                <label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors">
-                  <span class="flex items-center gap-2.5 text-slate-700 font-medium">
-                    <input type="checkbox" ${!AppState.canvas.hiddenEquipmentCategories.has(cat) ? 'checked' : ''} onchange="LayerController.toggleCategory('${UIController.escapeAttr(cat)}')" style="accent-color:${Config.CATEGORY_COLORS[cat] || '#64748b'};" class="rounded cursor-pointer">
-                    <span>${UIController.escapeHtml(cat)}</span>
-                  </span>
-                  <span class="text-[10px] font-mono text-slate-400">${catCounts[cat] || 0}</span>
-                </label>`).join('')}
+              ${cats.map(cat => renderRow(!AppState.canvas.hiddenEquipmentCategories.has(cat), `LayerController.toggleCategory('${UIController.escapeAttr(cat)}')`, Config.CATEGORY_COLORS[cat] || '#64748b', `<span>${UIController.escapeHtml(cat)}</span>`, catCounts[cat] || 0)).join('')}
             </div>
           </div>`;
       }
     };
 
     /* ============================================================================
-     * CanvasController：無限畫布互動、圓形器材節點與接端連通 2×2 連線選單
+     * CanvasController：無限畫布互動、圓形器材節點與接端連通連線選單
      * ============================================================================ */
     const CanvasController = {
       PORT_IDLE_MS: 3000,
       interaction: {
         mode: null, targetId: null, endType: null, cableType: 'audio',
+        waypointIndex: -1, lastTapWpKey: null, lastTapWpTime: 0,
         startX: 0, startY: 0, origX: 0, origY: 0, origW: 0, origH: 0,
         moved: false, overSidebar: false, lastTapNodeId: null, lastTapTime: 0
       },
@@ -2666,13 +2653,48 @@
         return { visibleNodes, visibleEndpointMap, visibleCables, angleMap: this.computeCableAngleMap(visibleCables, visibleEndpointMap) };
       },
 
-      computeCableGeometry(fromE, toE, startAngle, endAngle, offsetX = 0, offsetY = 0) {
+      computeCableGeometry(fromE, toE, startAngle, endAngle, offsetX = 0, offsetY = 0, waypoints = []) {
         const start = this.getEndpointAnchor(fromE, startAngle, offsetX, offsetY);
         const end = this.getEndpointAnchor(toE, endAngle, offsetX, offsetY);
+        const wps = Array.isArray(waypoints) ? waypoints : [];
+
+        if (wps.length > 0) {
+          const pts = [
+            { x: start.x, y: start.y },
+            ...wps.map(wp => ({ x: wp.x + offsetX, y: wp.y + offsetY })),
+            { x: end.x, y: end.y }
+          ];
+          let d = '';
+          Utils.traceRoundedPolyline(pts, {
+            moveTo: (x, y) => { d = `M ${x} ${y}`; },
+            lineTo: (x, y) => { d += ` L ${x} ${y}`; },
+            quadTo: (cx, cy, x, y) => { d += ` Q ${cx} ${cy} ${x} ${y}`; }
+          });
+
+          const midpoints = pts.slice(0, -1).map((p, i) => ({ x: (p.x + pts[i + 1].x) / 2, y: (p.y + pts[i + 1].y) / 2, index: i }));
+          const lastPrev = pts[pts.length - 2];
+          return {
+            sx: start.x, sy: start.y, ex: end.x, ey: end.y,
+            d, points: pts, midpoints, isPolyline: true,
+            startTangentAngle: Math.atan2(start.y - pts[1].y, start.x - pts[1].x),
+            endTangentAngle: Math.atan2(end.y - lastPrev.y, end.x - lastPrev.x)
+          };
+        }
+
         const ctrl = Math.min(110, Math.max(36, Math.hypot(end.x - start.x, end.y - start.y) * 0.32));
         const c1x = start.x + Math.cos(startAngle) * ctrl, c1y = start.y + Math.sin(startAngle) * ctrl;
         const c2x = end.x + Math.cos(endAngle) * ctrl, c2y = end.y + Math.sin(endAngle) * ctrl;
-        return { sx: start.x, sy: start.y, ex: end.x, ey: end.y, c1x, c1y, c2x, c2y, d: `M ${start.x} ${start.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${end.x} ${end.y}` };
+        const midX = 0.125 * start.x + 0.375 * c1x + 0.375 * c2x + 0.125 * end.x;
+        const midY = 0.125 * start.y + 0.375 * c1y + 0.375 * c2y + 0.125 * end.y;
+        return {
+          sx: start.x, sy: start.y, ex: end.x, ey: end.y, c1x, c1y, c2x, c2y,
+          d: `M ${start.x} ${start.y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${end.x} ${end.y}`,
+          points: [{ x: start.x, y: start.y }, { x: end.x, y: end.y }],
+          midpoints: [{ x: midX, y: midY, index: 0 }],
+          isPolyline: false,
+          startTangentAngle: Math.atan2(start.y - c1y, start.x - c1x),
+          endTangentAngle: Math.atan2(end.y - c2y, end.x - c2x)
+        };
       },
 
       updateSingleCableDom(cableId, graph = null) {
@@ -2683,12 +2705,20 @@
         const fromE = cable && visibleEndpointMap.get(cable.from), toE = cable && visibleEndpointMap.get(cable.to);
         if (!fromE || !toE) return;
         const { startAngle, endAngle } = angleMap.get(cable.id) || { startAngle: 0, endAngle: Math.PI };
-        const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromE, toE, startAngle, endAngle);
-        g.querySelectorAll('path').forEach(p => p.setAttribute('d', d));
+        const geom = this.computeCableGeometry(fromE, toE, startAngle, endAngle, 0, 0, cable.waypoints || []);
+        g.querySelectorAll('path[data-cable-line]').forEach(p => p.setAttribute('d', geom.d));
         const sh = g.querySelector('[data-cable-handle="start"]');
-        if (sh) { sh.setAttribute('cx', sx); sh.setAttribute('cy', sy); }
+        if (sh) { sh.setAttribute('cx', geom.sx); sh.setAttribute('cy', geom.sy); }
         const eh = g.querySelector('[data-cable-handle="end"]');
-        if (eh) { eh.setAttribute('cx', ex); eh.setAttribute('cy', ey); }
+        if (eh) { eh.setAttribute('cx', geom.ex); eh.setAttribute('cy', geom.ey); }
+        (cable.waypoints || []).forEach((wp, idx) => {
+          const dot = g.querySelector(`[data-wp-index="${idx}"]`);
+          if (dot) { dot.setAttribute('cx', wp.x); dot.setAttribute('cy', wp.y); }
+        });
+        geom.midpoints.forEach(mp => {
+          const btn = g.querySelector(`[data-wp-add="${mp.index}"]`);
+          if (btn) btn.setAttribute('transform', `translate(${mp.x}, ${mp.y})`);
+        });
       },
 
       updateConnectedCablesDom(entityId) {
@@ -2727,16 +2757,15 @@
 
       resetView() { AppState.canvas.zoom = 1; AppState.canvas.panX = 0; AppState.canvas.panY = 0; this.applyTransform(); },
 
-      fitToContent(plan = null) {
+      getContentBounds(plan = null, { includeWaypoints = false, nodePad = 0 } = {}) {
         const target = plan || PlanManager.getCurrentPlan();
-        const vp = document.getElementById('canvasViewport');
-        if (!target || !vp) return;
-        const { visibleNodes } = this.getVisibleGraph(target);
+        if (!target) return null;
+        const { visibleNodes, visibleCables } = this.getVisibleGraph(target);
         const visibleZones = AppState.canvas.showZones ? (target.zones || []) : [];
         const visibleNotes = AppState.canvas.showNotes ? (target.notes || []) : [];
-        if (!visibleNodes.length && !visibleZones.length && !visibleNotes.length) return this.resetView();
+        if (!visibleNodes.length && !visibleZones.length && !visibleNotes.length) return null;
 
-        const R = Config.NODE_RADIUS;
+        const R = Config.NODE_RADIUS + nodePad;
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         const expand = (x1, y1, x2, y2) => {
           if ([x1, y1, x2, y2].every(Number.isFinite)) {
@@ -2745,9 +2774,18 @@
         };
         visibleZones.forEach(z => expand(z.x, z.y, z.x + (z.w || 240), z.y + (z.h || 160)));
         visibleNodes.forEach(n => expand(n.x - R, n.y - R, n.x + R, n.y + R));
-        visibleNotes.forEach(nt => expand(nt.x, nt.y, nt.x + (nt.collapsed ? 36 : 192), nt.y + (nt.collapsed ? 36 : 108)));
-        if (!Number.isFinite(minX)) return this.resetView();
+        visibleNotes.forEach(nt => expand(nt.x, nt.y, nt.x + (nt.collapsed ? 36 : 192), nt.y + (nt.collapsed ? 36 : 115)));
+        if (includeWaypoints) {
+          visibleCables.forEach(c => (c.waypoints || []).forEach(wp => expand(wp.x - 16, wp.y - 16, wp.x + 16, wp.y + 16)));
+        }
+        return Number.isFinite(minX) ? { minX, minY, maxX, maxY } : null;
+      },
 
+      fitToContent(plan = null) {
+        const vp = document.getElementById('canvasViewport');
+        const bounds = vp && this.getContentBounds(plan);
+        if (!bounds) return this.resetView();
+        const { minX, minY, maxX, maxY } = bounds;
         const vpW = vp.clientWidth || window.innerWidth, vpH = vp.clientHeight || window.innerHeight, pad = 72;
         const scale = Math.min(1, Math.max(0.4, Math.min((vpW - pad * 2) / Math.max(120, maxX - minX), (vpH - pad * 2) / Math.max(120, maxY - minY))));
         AppState.canvas.zoom = Number(scale.toFixed(3));
@@ -2947,7 +2985,7 @@
         // 起點輸出能力驗證（無輸出或已滿時靜默不啟動）
         const states = PortBehaviorEngine.getSourceTypeStates(fromNode, plan.cables);
         const st = states[cableType];
-        if (st && (st.state === 'none' || st.state === 'full')) return;
+        if (!st || !st.visible || st.state === 'none' || st.state === 'full') return;
 
         AppState.canvas.radialMenuNodeId = null;
         AppState.canvas.radialHoverType = null;
@@ -3013,7 +3051,8 @@
           fromPortId: evalRes.fromPortId || null,
           toPortId: evalRes.toPortId || null,
           isBi: Boolean(evalRes.isBi),
-          compatStatus: evalRes.status === 'warn' ? 'warn' : 'ok'
+          compatStatus: evalRes.status === 'warn' ? 'warn' : 'ok',
+          waypoints: []
         };
         plan.cables.push(cable);
         AppState.canvas.selectedEntity = { type: 'cable', id: cable.id };
@@ -3043,6 +3082,69 @@
         if (this.touchPointers.size >= 2 || PlanManager.getCurrentPlan()?.isLocked) return;
         e.stopPropagation();
         Object.assign(this.interaction, { mode: 'dragCableEnd', targetId: cableId, endType });
+      },
+
+      addWaypointFromMidpoint(e, cableId, insertIndex) {
+        if (this.touchPointers.size >= 2) return;
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        e.stopPropagation();
+        const cable = plan.cables.find(c => c.id === cableId);
+        if (!cable) return;
+        if (!Array.isArray(cable.waypoints)) cable.waypoints = [];
+
+        const pt = this.screenToWorld(e.clientX, e.clientY);
+        const newWp = { x: Math.round(pt.x), y: Math.round(pt.y) };
+        cable.waypoints.splice(insertIndex, 0, newWp);
+
+        Object.assign(this.interaction, {
+          mode: 'dragWaypoint',
+          targetId: cableId,
+          waypointIndex: insertIndex,
+          startX: e.clientX,
+          startY: e.clientY,
+          origX: newWp.x,
+          origY: newWp.y,
+          moved: true,
+          lastTapWpKey: null,
+          lastTapWpTime: 0
+        });
+        this.renderCables();
+      },
+
+      startWaypointDrag(e, cableId, wpIndex) {
+        if (this.touchPointers.size >= 2) return;
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        e.stopPropagation();
+        const cable = plan.cables.find(c => c.id === cableId);
+        const wp = cable?.waypoints?.[wpIndex];
+        if (!wp) return;
+
+        // 連按兩下轉折點即移除該點
+        const now = Date.now();
+        const wpKey = `${cableId}_${wpIndex}`;
+        if (this.interaction.lastTapWpKey === wpKey && (now - this.interaction.lastTapWpTime) < 350) {
+          this.interaction.lastTapWpKey = null;
+          this.interaction.lastTapWpTime = 0;
+          cable.waypoints.splice(wpIndex, 1);
+          this.renderCables();
+          PlanManager.saveToStorage();
+          return;
+        }
+        this.interaction.lastTapWpKey = wpKey;
+        this.interaction.lastTapWpTime = now;
+
+        Object.assign(this.interaction, {
+          mode: 'dragWaypoint',
+          targetId: cableId,
+          waypointIndex: wpIndex,
+          startX: e.clientX,
+          startY: e.clientY,
+          origX: wp.x,
+          origY: wp.y,
+          moved: false
+        });
       },
 
       startZoneDrag(e, zoneId, isResize = false) {
@@ -3124,6 +3226,16 @@
           const g = this.getEndpointGeometry(entity), pt = this.screenToWorld(e.clientX, e.clientY);
           cable[endType === 'start' ? 'startAngle' : 'endAngle'] = Math.atan2(pt.y - g.cy, pt.x - g.cx);
           this.updateSingleCableDom(cable.id);
+        } else if (mode === 'dragWaypoint') {
+          if (plan.isLocked) return;
+          const cable = plan.cables.find(c => c.id === targetId);
+          const wp = cable?.waypoints?.[this.interaction.waypointIndex];
+          if (!wp) return;
+          const dx = (e.clientX - startX) / AppState.canvas.zoom, dy = (e.clientY - startY) / AppState.canvas.zoom;
+          if (Math.hypot(dx, dy) > 3) this.interaction.moved = true;
+          wp.x = Math.round(origX + dx);
+          wp.y = Math.round(origY + dy);
+          this.updateSingleCableDom(cable.id);
         } else if (mode === 'dragZone' || mode === 'resizeZone') {
           if (plan.isLocked) return;
           const zone = plan.zones.find(z => z.id === targetId);
@@ -3181,6 +3293,9 @@
           else if (moved) PlanManager.saveToStorage();
         } else if (mode === 'dragCableEnd' || mode === 'dragZone' || mode === 'resizeZone') {
           PlanManager.saveToStorage();
+        } else if (mode === 'dragWaypoint') {
+          if (moved) PlanManager.saveToStorage();
+          this.interaction.waypointIndex = -1;
         }
         this.interaction.mode = null;
         this.interaction.targetId = null;
@@ -3197,13 +3312,23 @@
           const a = endpointMap.get(c.from), b = endpointMap.get(c.to);
           if (!a || !b) return;
           const ga = this.getEndpointGeometry(a), gb = this.getEndpointGeometry(b);
-          const key = c.from < c.to ? `${c.from}__${c.to}` : `${c.to}__${c.from}`;
-          const group = pairGroups.get(key) || [c];
-          const spread = group.length > 1 ? (group.indexOf(c) - (group.length - 1) / 2) * 0.28 : 0;
-          const dir = c.from < c.to ? 1 : -1;
+          const wps = Array.isArray(c.waypoints) ? c.waypoints : [];
+          let autoStart, autoEnd;
+          if (wps.length > 0) {
+            const firstWp = wps[0], lastWp = wps[wps.length - 1];
+            autoStart = Math.atan2(firstWp.y - ga.cy, firstWp.x - ga.cx);
+            autoEnd = Math.atan2(lastWp.y - gb.cy, lastWp.x - gb.cx);
+          } else {
+            const key = c.from < c.to ? `${c.from}__${c.to}` : `${c.to}__${c.from}`;
+            const group = pairGroups.get(key) || [c];
+            const spread = group.length > 1 ? (group.indexOf(c) - (group.length - 1) / 2) * 0.28 : 0;
+            const dir = c.from < c.to ? 1 : -1;
+            autoStart = Math.atan2(gb.cy - ga.cy, gb.cx - ga.cx) + spread * dir;
+            autoEnd = Math.atan2(ga.cy - gb.cy, ga.cx - gb.cx) - spread * dir;
+          }
           map.set(c.id, {
-            startAngle: typeof c.startAngle === 'number' ? c.startAngle : Math.atan2(gb.cy - ga.cy, gb.cx - ga.cx) + spread * dir,
-            endAngle: typeof c.endAngle === 'number' ? c.endAngle : Math.atan2(ga.cy - gb.cy, ga.cx - gb.cx) - spread * dir
+            startAngle: typeof c.startAngle === 'number' ? c.startAngle : autoStart,
+            endAngle: typeof c.endAngle === 'number' ? c.endAngle : autoEnd
           });
         });
         return map;
@@ -3283,38 +3408,22 @@
       },
 
       handleZoneLabelFocus(el) {
-        if (!el || el.readOnly) return;
-        const v = el.value.trim();
-        if (v === '場地區域（按我編輯）' || v === '場地區域（點擊編輯）') {
+        if (el && !el.readOnly && ['場地區域（按我編輯）', '場地區域（點擊編輯）'].includes(el.value.trim())) {
           requestAnimationFrame(() => el.select());
         }
       },
 
-      updateZoneLabelInline(zoneId, value) {
-        const plan = PlanManager.getCurrentPlan();
-        const zone = plan && !plan.isLocked && plan.zones.find(z => z.id === zoneId);
-        if (zone) {
-          zone.label = value;
-          PlanManager.saveToStorage();
-        }
-      },
-
-      commitZoneLabelInline(zoneId, el) {
+      updateZoneLabelInline(zoneId, value, el = null) {
         const plan = PlanManager.getCurrentPlan();
         const zone = plan && !plan.isLocked && plan.zones.find(z => z.id === zoneId);
         if (!zone) return;
-        const trimmed = String(el?.value ?? '').trim();
-        zone.label = trimmed || '場地區域（按我編輯）';
+        zone.label = el ? (String(el.value ?? '').trim() || '場地區域（按我編輯）') : value;
         if (el && el.value !== zone.label) el.value = zone.label;
         PlanManager.saveToStorage();
       },
 
-      handleZoneLabelKeydown(e, el) {
-        if (e.key === 'Enter' || e.key === 'Escape') {
-          e.preventDefault();
-          el.blur();
-        }
-      },
+      commitZoneLabelInline(zoneId, el) { this.updateZoneLabelInline(zoneId, el?.value, el); },
+      handleZoneLabelKeydown(e, el) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); el.blur(); } },
 
       deleteZone(zoneId) {
         const plan = PlanManager.getCurrentPlan();
@@ -3334,17 +3443,36 @@
           const fromE = visibleEndpointMap.get(c.from), toE = visibleEndpointMap.get(c.to);
           if (!fromE || !toE) return '';
           const { startAngle, endAngle } = angleMap.get(c.id) || { startAngle: 0, endAngle: Math.PI };
-          const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromE, toE, startAngle, endAngle);
+          const wps = Array.isArray(c.waypoints) ? c.waypoints : [];
+          const geom = this.computeCableGeometry(fromE, toE, startAngle, endAngle, 0, 0, wps);
           const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
           const isSel = AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === c.id;
           const markerStart = c.isBi ? `marker-start="${style.marker}"` : '';
+          const controlsHtml = (isSel && !plan.isLocked) ? `
+            <circle data-cable-handle="start" cx="${geom.sx}" cy="${geom.sy}" r="5.5" fill="${style.color}" stroke="#ffffff" stroke-width="2" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','start')" />
+            <circle data-cable-handle="end" cx="${geom.ex}" cy="${geom.ey}" r="5.5" fill="#ffffff" stroke="${style.color}" stroke-width="2.2" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','end')" />
+            ${geom.midpoints.map(mp => `
+              <g data-wp-add="${mp.index}" transform="translate(${mp.x}, ${mp.y})" class="cursor-pointer"
+                onpointerdown="CanvasController.addWaypointFromMidpoint(event,'${c.id}',${mp.index})">
+                <title>點按或拖曳新增轉折點</title>
+                <circle r="9" fill="#ffffff" stroke="#6366f1" stroke-width="1.8" stroke-dasharray="2.5,2.2" />
+                <path d="M -3.5 0 L 3.5 0 M 0 -3.5 L 0 3.5" stroke="#4f46e5" stroke-width="1.8" stroke-linecap="round" />
+              </g>
+            `).join('')}
+            ${wps.map((wp, idx) => `
+              <circle data-wp-index="${idx}" cx="${wp.x}" cy="${wp.y}" r="6.5" fill="#f97316" stroke="#ffffff" stroke-width="2.5"
+                style="filter: drop-shadow(0 1px 3px rgba(15,23,42,0.22));"
+                class="cursor-grab active:cursor-grabbing"
+                onpointerdown="CanvasController.startWaypointDrag(event,'${c.id}',${idx})">
+                <title>拖曳調整轉角 · 連按兩下移除轉折點</title>
+              </circle>
+            `).join('')}
+          ` : '';
           return `
             <g data-cable-id="${c.id}" class="pointer-events-auto cursor-pointer" onclick="event.stopPropagation();CanvasController.selectCable('${c.id}')">
-              <path d="${d}" fill="none" stroke="transparent" stroke-width="14" />
-              <path d="${d}" fill="none" stroke="${style.color}" stroke-width="${isSel ? 4 : 2.6}" ${style.dash ? `stroke-dasharray="${style.dash}"` : ''} ${markerStart} marker-end="${style.marker}" class="${style.animated ? 'cable-animated' : ''}" />
-              ${isSel ? `
-                <circle data-cable-handle="start" cx="${sx}" cy="${sy}" r="6" fill="#fff" stroke="${style.color}" stroke-width="2.5" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','start')" />
-                <circle data-cable-handle="end" cx="${ex}" cy="${ey}" r="6" fill="#fff" stroke="${style.color}" stroke-width="2.5" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','end')" />` : ''}
+              <path data-cable-line="hit" d="${geom.d}" fill="none" stroke="transparent" stroke-width="14" />
+              <path data-cable-line="stroke" d="${geom.d}" fill="none" stroke="${style.color}" stroke-width="${isSel ? 3.5 : 2.6}" stroke-linejoin="round" stroke-linecap="round" ${style.dash ? `stroke-dasharray="${style.dash}"` : ''} ${markerStart} marker-end="${style.marker}" class="${style.animated ? 'cable-animated' : ''}" />
+              ${controlsHtml}
             </g>`;
         }).join('');
       },
@@ -3429,16 +3557,32 @@
         const { visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
         const angle = this.getDefaultPortAngleForNode(nodeId, visibleCables, angleMap);
         const cos = Math.cos(angle), sin = Math.sin(angle);
-        const offset = Math.min(Math.abs(cos) > 1e-4 ? 78 / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-4 ? 40 / Math.abs(sin) : Infinity) + 14;
-        const mx = node.x + cos * (R + offset), my = node.y + sin * (R + offset);
         const states = PortBehaviorEngine.getSourceTypeStates(node, plan.cables);
+
+        // 僅顯示該器材存有的接端選項（未建檔器材所有選項皆為 visible: true）
+        const visibleEntries = Object.entries(Config.CABLE_TYPES).filter(([k]) => states[k]?.visible);
+
+        const isSingleCol = visibleEntries.length <= 1;
+        const halfW = isSingleCol ? 58 : 78;
+        const halfH = visibleEntries.length <= 2 ? 22 : (visibleEntries.length <= 4 ? 40 : 56);
+        const offset = Math.min(Math.abs(cos) > 1e-4 ? halfW / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-4 ? halfH / Math.abs(sin) : Infinity) + 14;
+        const mx = node.x + cos * (R + offset), my = node.y + sin * (R + offset);
+
+        if (!visibleEntries.length) {
+          layer.innerHTML = `
+            <div style="left:${mx}px;top:${my}px;" onpointerdown="event.stopPropagation()"
+              class="radial-grid-menu pointer-events-auto absolute px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-lg text-[11px] font-medium text-slate-400 whitespace-nowrap">
+              此器材無輸出接端
+            </div>`;
+          return;
+        }
 
         layer.innerHTML = `
           <div style="left:${mx}px;top:${my}px;" onpointerdown="event.stopPropagation()"
-            class="radial-grid-menu pointer-events-auto absolute grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl w-[156px]">
-            ${Object.entries(Config.CABLE_TYPES).map(([k, i]) => {
+            class="radial-grid-menu pointer-events-auto absolute grid ${isSingleCol ? 'grid-cols-1 w-[108px]' : 'grid-cols-2 w-[156px]'} gap-1.5 p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl">
+            ${visibleEntries.map(([k, i]) => {
               const st = states[k] || { state: 'unlimited', text: '' };
-              const disabled = st.state === 'none' || st.state === 'full';
+              const disabled = st.state === 'full';
               const badgeHtml = st.text
                 ? `<span class="text-[9px] font-mono px-1 rounded ${disabled ? 'bg-slate-200 text-slate-500' : 'bg-black/20 text-white'}">${st.text}</span>`
                 : '';
@@ -3449,7 +3593,7 @@
                   onpointerdown="CanvasController.startCableFromRadial(event,'${nodeId}','${k}')"
                   onmouseenter="CanvasController.setRadialHoverType('${k}')"
                   onmouseleave="CanvasController.setRadialHoverType(null)"
-                  title="${disabled ? `${i.label}（${st.state === 'full' ? '輸出已滿' : '無輸出孔'}）` : `拉出${i.label}`}"
+                  title="${disabled ? `${i.label}（輸出已滿）` : `拉出${i.label}`}"
                   class="w-full py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
                     disabled
                       ? 'text-slate-400 opacity-60 cursor-not-allowed'
@@ -3572,7 +3716,7 @@
                     }
                   </div>
                   ${!plan.isLocked ? `
-                    <button type="button" onclick="event.stopPropagation();InspectorController.deleteCableFromNode('${c.id}','${node.id}')" title="刪除此連線並釋放孔位"
+                    <button type="button" onclick="event.stopPropagation();InspectorController.deleteCable('${c.id}','${node.id}')" title="刪除此連線並釋放孔位"
                       class="w-5 h-5 rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors">
                       <span class="material-icons icon-xs">close</span>
                     </button>` : ''}
@@ -3676,21 +3820,6 @@
         document.getElementById('inspectorPanel')?.classList.add('hidden');
       },
 
-      deleteCableFromNode(cableId, nodeId) {
-        const plan = PlanManager.getCurrentPlan();
-        if (!plan || plan.isLocked) return;
-        plan.cables = plan.cables.filter(c => c.id !== cableId);
-        if (AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === cableId) {
-          AppState.canvas.selectedEntity = { type: 'node', id: nodeId };
-        }
-        CanvasController.renderCables();
-        CanvasController.renderNodes();
-        CanvasController.renderRadialMenu();
-        LayerController.render();
-        PlanManager.saveToStorage();
-        this.open('node', nodeId);
-      },
-
       async requestDeleteCustomEquipment(nodeId) {
         const plan = PlanManager.getCurrentPlan();
         const node = plan?.nodes.find(n => n.id === nodeId);
@@ -3742,17 +3871,24 @@
         if (cable && !plan.isLocked) { cable.note = note; PlanManager.saveToStorage(); }
       },
 
-      deleteCable(cableId) {
+      deleteCable(cableId, reopenNodeId = null) {
         const plan = PlanManager.getCurrentPlan();
         if (!plan || plan.isLocked) return;
         plan.cables = plan.cables.filter(c => c.id !== cableId);
-        AppState.canvas.selectedEntity = null;
-        this.close();
+        if (reopenNodeId) {
+          if (AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === cableId) {
+            AppState.canvas.selectedEntity = { type: 'node', id: reopenNodeId };
+          }
+        } else {
+          AppState.canvas.selectedEntity = null;
+          this.close();
+        }
         CanvasController.renderCables();
         CanvasController.renderNodes();
         CanvasController.renderRadialMenu();
         LayerController.render();
         PlanManager.saveToStorage();
+        if (reopenNodeId) this.open('node', reopenNodeId);
       },
 
       updateZoneLabel(zoneId, label) {
