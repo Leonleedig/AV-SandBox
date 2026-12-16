@@ -62,10 +62,55 @@
     /* 器材節點立體陰影、圖標放大 120% (22px) 與快捷列 */
     .canvas-node {
       box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.1), 0 2px 4px -2px rgba(15, 23, 42, 0.06);
-      transition: box-shadow 0.18s ease;
+      transition: box-shadow 0.18s ease, transform 0.12s ease, opacity 0.15s ease;
     }
     .canvas-node:hover { box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.18), 0 4px 8px -4px rgba(15, 23, 42, 0.08); }
     .node-selected { box-shadow: 0 0 0 2.5px #0f172a, 0 12px 24px -6px rgba(15, 23, 42, 0.25) !important; }
+
+    /* 拉線瞄準時的三級相容光暈（不干擾極簡節點外觀） */
+    .canvas-node.target-ok {
+      box-shadow: 0 0 0 5px rgba(16, 185, 129, 0.30), 0 8px 18px rgba(16, 185, 129, 0.18) !important;
+      transform: scale(1.06);
+    }
+    .canvas-node.target-ok > .node-ring {
+      border-color: #10b981 !important;
+    }
+    .canvas-node.target-warn {
+      box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.30), 0 8px 18px rgba(245, 158, 11, 0.18) !important;
+      transform: scale(1.06);
+    }
+    .canvas-node.target-warn > .node-ring {
+      border-color: #f59e0b !important;
+      border-style: dashed !important;
+    }
+    .canvas-node.target-block {
+      box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.24) !important;
+      opacity: 0.65;
+      cursor: not-allowed !important;
+    }
+    .canvas-node.target-block > .node-ring {
+      border-color: #ef4444 !important;
+    }
+
+    /* 僅於按下拉線鈕（指向同訊號或拉線中）時顯示的 FULL 標註 */
+    .node-full-badge {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 1px 6px;
+      border-radius: 9999px;
+      background: #e11d48;
+      color: #ffffff;
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      line-height: 1.4;
+      box-shadow: 0 1px 4px rgba(225, 29, 72, 0.35);
+      pointer-events: none;
+      z-index: 30;
+    }
+
     .node-quick-actions {
       opacity: 0;
       pointer-events: none;
@@ -643,7 +688,8 @@
         showZones: true,
         showNotes: true,
         selectedEntity: null,
-        radialMenuNodeId: null
+        radialMenuNodeId: null,
+        radialHoverType: null // 按下 + 開啟連線選單並指向某訊號時，用以標示同訊號 FULL 節點
       }
     };
 
@@ -862,7 +908,11 @@
             type: Config.CABLE_TYPES[c.type] ? c.type : 'audio',
             note: String(c.note || ''),
             startAngle: typeof c.startAngle === 'number' && Number.isFinite(c.startAngle) ? c.startAngle : null,
-            endAngle: typeof c.endAngle === 'number' && Number.isFinite(c.endAngle) ? c.endAngle : null
+            endAngle: typeof c.endAngle === 'number' && Number.isFinite(c.endAngle) ? c.endAngle : null,
+            fromPortId: c.fromPortId ? String(c.fromPortId) : null,
+            toPortId: c.toPortId ? String(c.toPortId) : null,
+            isBi: Boolean(c.isBi),
+            compatStatus: c.compatStatus === 'warn' ? 'warn' : 'ok'
           })),
           zones: toList(src.zones).filter(Boolean).map((z, idx) => ({
             id: String(z.id || Utils.uid(`zone_${idx}`)),
@@ -952,6 +1002,7 @@
         AppState.currentPlanId = planId;
         AppState.canvas.selectedEntity = null;
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         if (resetLayers) {
           AppState.canvas.hiddenEquipmentCategories.clear();
           AppState.canvas.visibleCableTypes = new Set(Object.keys(Config.CABLE_TYPES));
@@ -986,6 +1037,7 @@
         plan.nodes = []; plan.cables = []; plan.zones = []; plan.notes = [];
         AppState.canvas.selectedEntity = null;
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         InspectorController.close();
         this.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
         UIController.showToast('已清空目前畫布並歸還全部器材');
@@ -1093,7 +1145,7 @@
             : ['（尚未放置器材）']),
           '', '--- 訊號連線表 ---',
           ...(plan.cables.length
-            ? plan.cables.map((c, i) => `${i + 1}. [${(Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio).shortLabel}] ${this.getEntityLabel(plan, c.from)} → ${this.getEntityLabel(plan, c.to)}${c.note ? `（${c.note}）` : ''}`)
+            ? plan.cables.map((c, i) => `${i + 1}. [${(Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio).shortLabel}] ${this.getEntityLabel(plan, c.from)} ${c.isBi ? '↔' : '→'} ${this.getEntityLabel(plan, c.to)}${c.note ? `（${c.note}）` : ''}`)
             : ['（尚未建立連線）'])
         ];
         if (plan.notes.length) {
@@ -1228,6 +1280,17 @@
         });
 
         // 訊號線
+        const drawArrow = (tipX, tipY, angle, color) => {
+          const hl = 9;
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(tipX, tipY);
+          ctx.lineTo(tipX - hl * Math.cos(angle - 0.42), tipY - hl * Math.sin(angle - 0.42));
+          ctx.lineTo(tipX - hl * Math.cos(angle + 0.42), tipY - hl * Math.sin(angle + 0.42));
+          ctx.closePath();
+          ctx.fill();
+        };
+
         visibleCables.forEach(c => {
           const fromE = visibleEndpointMap.get(c.from), toE = visibleEndpointMap.get(c.to);
           if (!fromE || !toE) return;
@@ -1238,13 +1301,8 @@
           ctx.setLineDash(style.dash ? style.dash.split(',').map(Number) : []);
           ctx.beginPath(); ctx.moveTo(sx, sy); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, ex, ey); ctx.stroke();
           ctx.setLineDash([]);
-          const ta = Math.atan2(ey - c2y, ex - c2x), hl = 9;
-          ctx.fillStyle = style.color;
-          ctx.beginPath();
-          ctx.moveTo(ex, ey);
-          ctx.lineTo(ex - hl * Math.cos(ta - 0.42), ey - hl * Math.sin(ta - 0.42));
-          ctx.lineTo(ex - hl * Math.cos(ta + 0.42), ey - hl * Math.sin(ta + 0.42));
-          ctx.closePath(); ctx.fill();
+          drawArrow(ex, ey, Math.atan2(ey - c2y, ex - c2x), style.color);
+          if (c.isBi) drawArrow(sx, sy, Math.atan2(sy - c1y, sx - c1x), style.color);
         });
 
         // 圓形器材節點（圖標同步放大 120% 至 22px）
@@ -1340,7 +1398,11 @@
             id: String(c.id), from: String(c.from), to: String(c.to),
             type: String(c.type || 'audio'), note: String(c.note || ''),
             startAngle: typeof c.startAngle === 'number' ? Number(c.startAngle.toFixed(4)) : null,
-            endAngle: typeof c.endAngle === 'number' ? Number(c.endAngle.toFixed(4)) : null
+            endAngle: typeof c.endAngle === 'number' ? Number(c.endAngle.toFixed(4)) : null,
+            fromPortId: c.fromPortId ? String(c.fromPortId) : null,
+            toPortId: c.toPortId ? String(c.toPortId) : null,
+            isBi: Boolean(c.isBi),
+            compatStatus: c.compatStatus === 'warn' ? 'warn' : 'ok'
           })),
           zones: (plan.zones || []).map(z => ({
             id: String(z.id), label: String(z.label || '場地區域'),
@@ -1724,13 +1786,11 @@
 
     /* ============================================================================
      * DeviceSpecService：器材接端性能建檔（Firestore: device_specs，同機種繼承）
-     * 本階段僅提供屬性面板防誤觸建檔與雲端讀寫，暫不介入畫布連線行為
      * ============================================================================ */
     const DeviceSpecService = {
       COLLECTION_NAME: 'device_specs',
       SCHEMA_VERSION: 1,
 
-      // 級聯選單字典（音訊 / 視訊 / 網路；未來可直接往後擴充細項）
       SUB_OPTIONS: {
         audio:   [ { v: '', t: '通用' }, { v: 'xlr', t: 'XLR' }, { v: '6.3mm', t: '6.3mm' }, { v: '3.5mm', t: '3.5mm' } ],
         video:   [ { v: '', t: '通用' }, { v: 'hdmi', t: 'HDMI' }, { v: 'wifi', t: 'Wi-Fi' }, { v: 'ethernet', t: '乙太' } ],
@@ -1739,7 +1799,6 @@
       DIR_TEXT: { in: '輸入', out: '輸出', bi: '雙向' },
       DOM_TEXT: { audio: '音訊', video: '視訊', network: '網路' },
 
-      // 防誤觸介面狀態（預設唯讀收合）
       isEditing: false,
       draftQty: 1, // 0 代表不限 (∞)
       activeNodeId: null,
@@ -1749,10 +1808,6 @@
         CloudService.onFirestoreReady(() => this.loadAll());
       },
 
-      /**
-       * 依「廠牌型號 (model)」優先產生同機種共用的 Firestore 文件 ID；
-       * 若該器材無填寫型號，則退回使用「器材本名 (item)」
-       */
       resolveSpecIdentity(node) {
         const rawModel = String(node?.model || '').trim();
         const rawItem = String(node?.item || node?.alias || '未命名器材').trim();
@@ -1769,9 +1824,6 @@
         return { specKey, displayName, isByModel: Boolean(rawModel) };
       },
 
-      /**
-       * 預留給未來畫布行為查詢該節點接端規格的接口
-       */
       getNodeSpec(node) {
         if (!node) return null;
         const { specKey } = this.resolveSpecIdentity(node);
@@ -1802,6 +1854,8 @@
             }
           });
           AppState.deviceSpecsMap = nextMap;
+          CanvasController.renderNodes();
+          CanvasController.renderRadialMenu();
           if (this.activeNodeId && InspectorController.isOpen()) this.refreshInspectorSection();
         } catch (err) {
           console.error('[DeviceSpecService] 讀取 device_specs 失敗：', err);
@@ -1822,8 +1876,10 @@
           updatedAt: new Date().toISOString()
         };
 
-        // 同步更新本地記憶體快取，同機種立即生效
+        // 同步更新本地快取並即時連動畫布
         AppState.deviceSpecsMap[specKey] = payload;
+        CanvasController.renderNodes();
+        CanvasController.renderRadialMenu();
 
         if (!window.FirestoreBridge?.ready) {
           UIController.showToast('本機已暫存規格（尚未連線 Firestore）');
@@ -1849,9 +1905,10 @@
       },
 
       renderInspectorSection(node) {
+        const plan = PlanManager.getCurrentPlan();
         const { specKey, displayName, isByModel } = this.resolveSpecIdentity(node);
-        const spec = AppState.deviceSpecsMap[specKey];
-        const ports = Array.isArray(spec?.ports) ? spec.ports : [];
+        const nodeStatus = PortBehaviorEngine.getNodeStatus(node, plan?.cables || []);
+        const ports = nodeStatus.ports;
         const safeKey = UIController.escapeAttr(specKey);
         const safeName = UIController.escapeAttr(displayName);
 
@@ -1862,9 +1919,9 @@
         const listHtml = !ports.length
           ? `<div class="py-1.5 text-[11px] text-slate-400">尚未登記（維持自由拉線）</div>`
           : ports.map((p, idx) => {
-              const subObj = (this.SUB_OPTIONS[p.domain] || []).find(s => s.v === (p.sub || ''));
-              const subLabel = subObj ? subObj.t : '通用';
-              const countLabel = p.count === null ? '∞' : `${p.count} 孔`;
+              const subLabel = PortBehaviorEngine.getSubLabel(p.domain, p.sub);
+              const totalLabel = p.isUnlimited ? '∞' : `${p.count}`;
+              const isFull = !p.isUnlimited && p.remaining === 0;
               const delBtn = this.isEditing
                 ? `<button type="button" onclick="DeviceSpecService.removePort('${safeKey}','${safeName}',${idx})" title="移除此接端"
                      class="text-slate-400 hover:text-rose-600 flex items-center cursor-pointer">
@@ -1877,7 +1934,7 @@
                     <strong class="font-semibold text-slate-900">${this.DIR_TEXT[p.dir] || p.dir}</strong> · ${this.DOM_TEXT[p.domain] || p.domain} (${UIController.escapeHtml(subLabel)})
                   </span>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="font-mono text-slate-500">${countLabel}</span>
+                    <span class="font-mono ${isFull ? 'text-rose-600 font-bold' : 'text-slate-500'}" title="已用 / 總孔數">${p.used}/${totalLabel}</span>
                     ${delBtn}
                   </div>
                 </div>`;
@@ -1995,6 +2052,230 @@
         const oldEl = document.getElementById('inspectorPortSpecSection');
         if (!node || !oldEl) return;
         oldEl.outerHTML = this.renderInspectorSection(node);
+      }
+    };
+
+    /* ============================================================================
+     * PortBehaviorEngine：器材節點接端相容性與孔數即時判定引擎
+     * ============================================================================ */
+    const PortBehaviorEngine = {
+      // 主網頁 Config.CABLE_TYPES 鍵值對應至 device_specs 訊號域
+      // power（電源/控制）設為 null，不套用訊號孔數限制以維持既有相容性
+      CABLE_TYPE_TO_DOMAIN: {
+        audio: 'audio',
+        video: 'video',
+        wireless: 'network',
+        network: 'network',
+        power: null
+      },
+
+      toDomain(cableType) {
+        if (!cableType) return null;
+        return Object.prototype.hasOwnProperty.call(this.CABLE_TYPE_TO_DOMAIN, cableType)
+          ? this.CABLE_TYPE_TO_DOMAIN[cableType]
+          : null;
+      },
+
+      getSubLabel(domain, subVal) {
+        if (!subVal) return '通用';
+        const opts = DeviceSpecService.SUB_OPTIONS[domain] || [];
+        const found = opts.find(o => o.v === subVal);
+        return found ? found.t : String(subVal).toUpperCase();
+      },
+
+      /**
+       * 取得節點對應的同機種接端規格（補上穩定 portId）
+       */
+      getNodePorts(node) {
+        if (!node) return [];
+        const spec = DeviceSpecService.getNodeSpec(node);
+        const rawPorts = Array.isArray(spec?.ports) ? spec.ports : [];
+        return rawPorts.map((p, idx) => ({
+          ...p,
+          id: p.id || `${p.dir}_${p.domain}_${p.sub || 'any'}_${idx}`
+        }));
+      },
+
+      /**
+       * 即時由 plan.cables 計算節點各接端的已用與剩餘孔數
+       */
+      getNodeStatus(node, cables = []) {
+        const rawPorts = this.getNodePorts(node);
+        if (!rawPorts.length) return { hasSpec: false, ports: [] };
+
+        const usedByPortId = {};
+        const fallbackCables = [];
+
+        cables.forEach(c => {
+          const domain = this.toDomain(c.type);
+          if (!domain) return;
+
+          if (c.from === node.id) {
+            if (c.fromPortId && rawPorts.some(p => p.id === c.fromPortId)) {
+              usedByPortId[c.fromPortId] = (usedByPortId[c.fromPortId] || 0) + 1;
+            } else {
+              fallbackCables.push({ role: 'out', domain });
+            }
+          }
+          if (c.to === node.id) {
+            if (c.toPortId && rawPorts.some(p => p.id === c.toPortId)) {
+              usedByPortId[c.toPortId] = (usedByPortId[c.toPortId] || 0) + 1;
+            } else {
+              fallbackCables.push({ role: 'in', domain });
+            }
+          }
+        });
+
+        const ports = rawPorts.map(p => ({
+          ...p,
+          isUnlimited: p.count === null || p.count === undefined,
+          used: usedByPortId[p.id] || 0
+        }));
+
+        // 向下相容尚未記錄 portId 的既有舊方案連線
+        fallbackCables.forEach(fc => {
+          const match = ports.find(p =>
+            p.domain === fc.domain &&
+            (p.dir === fc.role || p.dir === 'bi') &&
+            (p.isUnlimited || p.used < p.count)
+          );
+          if (match) match.used += 1;
+        });
+
+        return {
+          hasSpec: true,
+          ports: ports.map(p => ({
+            ...p,
+            remaining: p.isUnlimited ? Infinity : Math.max(0, p.count - p.used)
+          }))
+        };
+      },
+
+      /**
+       * 判斷某節點在指定訊號類型的接收孔是否已完全接滿（僅供拉線時顯現 FULL）
+       */
+      isNodeDomainInputFull(node, cableType, cables = []) {
+        const domain = this.toDomain(cableType);
+        if (!domain) return false;
+        const status = this.getNodeStatus(node, cables);
+        if (!status.hasSpec) return false;
+
+        const inPorts = status.ports.filter(p => p.domain === domain && (p.dir === 'in' || p.dir === 'bi'));
+        if (!inPorts.length) return false;
+        return inPorts.every(p => !p.isUnlimited && p.remaining === 0);
+      },
+
+      /**
+       * 起點拉線選單過濾：回傳各 cableType 的可用狀態
+       */
+      getSourceTypeStates(node, cables = []) {
+        const status = this.getNodeStatus(node, cables);
+        const result = {};
+
+        Object.keys(Config.CABLE_TYPES).forEach(cableType => {
+          const domain = this.toDomain(cableType);
+          if (!status.hasSpec || !domain) {
+            result[cableType] = { state: 'unlimited', text: '', remaining: Infinity };
+            return;
+          }
+
+          const outPorts = status.ports.filter(p => p.domain === domain && (p.dir === 'out' || p.dir === 'bi'));
+          if (!outPorts.length) {
+            result[cableType] = { state: 'none', text: '無', remaining: 0 };
+            return;
+          }
+
+          if (outPorts.some(p => p.isUnlimited)) {
+            result[cableType] = { state: 'unlimited', text: '∞', remaining: Infinity };
+            return;
+          }
+
+          const totalRem = outPorts.reduce((sum, p) => sum + p.remaining, 0);
+          result[cableType] = totalRem <= 0
+            ? { state: 'full', text: '滿', remaining: 0 }
+            : { state: 'ok', text: `${totalRem}`, remaining: totalRem };
+        });
+
+        return result;
+      },
+
+      /**
+       * 終點三級相容判定：回傳 { status: 'ok'|'warn'|'block', note, fromPortId, toPortId, isBi }
+       */
+      evaluateConnection(fromNode, toNode, cableType, cables = []) {
+        if (!fromNode || !toNode || fromNode.id === toNode.id) {
+          return { status: 'block', note: '' };
+        }
+
+        const domain = this.toDomain(cableType);
+        if (!domain) {
+          return { status: 'ok', note: '', fromPortId: null, toPortId: null, isBi: false };
+        }
+
+        const fromStatus = this.getNodeStatus(fromNode, cables);
+        const toStatus = this.getNodeStatus(toNode, cables);
+
+        // 1. 起點輸出／雙向埠檢查
+        let fromAvail = [];
+        if (fromStatus.hasSpec) {
+          const fromPorts = fromStatus.ports.filter(p => p.domain === domain && (p.dir === 'out' || p.dir === 'bi'));
+          if (!fromPorts.length) return { status: 'block', note: '' };
+          fromAvail = fromPorts.filter(p => p.isUnlimited || p.remaining > 0);
+          if (!fromAvail.length) return { status: 'block', note: '' };
+        }
+
+        // 2. 終點輸入／雙向埠檢查
+        let toAvail = [];
+        if (toStatus.hasSpec) {
+          const toPorts = toStatus.ports.filter(p => p.domain === domain && (p.dir === 'in' || p.dir === 'bi'));
+          if (!toPorts.length) return { status: 'block', note: '' };
+          toAvail = toPorts.filter(p => p.isUnlimited || p.remaining > 0);
+          if (!toAvail.length) return { status: 'block', note: '' };
+        }
+
+        // 3. 任一方未建檔 → 自由模式放行並保留已建檔方 portId 扣孔
+        if (!fromStatus.hasSpec || !toStatus.hasSpec) {
+          const fp = fromAvail[0] || null;
+          const tp = toAvail[0] || null;
+          const isBi = Boolean(
+            (fp && fp.dir === 'bi' && !toStatus.hasSpec) ||
+            (tp && tp.dir === 'bi' && !fromStatus.hasSpec)
+          );
+          return {
+            status: 'ok',
+            note: '',
+            fromPortId: fp ? fp.id : null,
+            toPortId: tp ? tp.id : null,
+            isBi
+          };
+        }
+
+        // 4. 雙方皆已建檔：優先尋找完全相容配對（任一端為通用或兩端 sub 一致）
+        for (const fp of fromAvail) {
+          for (const tp of toAvail) {
+            if (!fp.sub || !tp.sub || fp.sub === tp.sub) {
+              return {
+                status: 'ok',
+                note: '',
+                fromPortId: fp.id,
+                toPortId: tp.id,
+                isBi: fp.dir === 'bi' && tp.dir === 'bi'
+              };
+            }
+          }
+        }
+
+        // 5. 同訊號域但細分接頭不同 → 黃燈放行並自動產生轉接備註
+        const fp = fromAvail[0];
+        const tp = toAvail[0];
+        const note = `需轉接 (${this.getSubLabel(domain, fp.sub)} → ${this.getSubLabel(domain, tp.sub)})`;
+        return {
+          status: 'warn',
+          note,
+          fromPortId: fp.id,
+          toPortId: tp.id,
+          isBi: fp.dir === 'bi' && tp.dir === 'bi'
+        };
       }
     };
 
@@ -2259,7 +2540,7 @@
     };
 
     /* ============================================================================
-     * CanvasController：無限畫布互動、圓形器材節點與 2×2 連線選單
+     * CanvasController：無限畫布互動、圓形器材節點與接端連通 2×2 連線選單
      * ============================================================================ */
     const CanvasController = {
       PORT_IDLE_MS: 3000,
@@ -2521,6 +2802,7 @@
         plan.nodes.push(node);
         AppState.canvas.selectedEntity = { type: 'node', id: node.id };
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         this.touchNodePort(node.id, false);
         PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
       },
@@ -2534,7 +2816,10 @@
         plan.nodes = plan.nodes.filter(n => n.id !== nodeId);
         plan.cables = plan.cables.filter(c => c.from !== nodeId && c.to !== nodeId);
         if (AppState.canvas.selectedEntity?.id === nodeId) { AppState.canvas.selectedEntity = null; InspectorController.close(); }
-        if (AppState.canvas.radialMenuNodeId === nodeId) AppState.canvas.radialMenuNodeId = null;
+        if (AppState.canvas.radialMenuNodeId === nodeId) {
+          AppState.canvas.radialMenuNodeId = null;
+          AppState.canvas.radialHoverType = null;
+        }
         this.clearNodePortState(nodeId);
         PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
         UIController.showToast(`已歸還器材：${node.alias}`);
@@ -2603,6 +2888,7 @@
         const prevRadialId = AppState.canvas.radialMenuNodeId;
         AppState.canvas.selectedEntity = null;
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         if (prevRadialId) this.touchNodePort(prevRadialId, false);
         InspectorController.close();
         this.renderAll();
@@ -2623,6 +2909,7 @@
         const prevRadialId = AppState.canvas.radialMenuNodeId;
         AppState.canvas.selectedEntity = { type: 'node', id: nodeId };
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         if (prevRadialId && prevRadialId !== nodeId) this.touchNodePort(prevRadialId, false);
         this.touchNodePort(nodeId, true);
         if (isDoubleTap || InspectorController.isOpen()) InspectorController.open('node', nodeId);
@@ -2638,16 +2925,36 @@
         const prev = AppState.canvas.radialMenuNodeId;
         const next = prev === nodeId ? null : nodeId;
         AppState.canvas.radialMenuNodeId = next;
+        AppState.canvas.radialHoverType = null;
         if (prev && prev !== next) this.touchNodePort(prev, false);
         if (next) this.touchNodePort(next, true);
+        this.renderNodes();
         this.renderRadialMenu();
+      },
+
+      setRadialHoverType(cableType) {
+        if (AppState.canvas.radialHoverType === cableType) return;
+        AppState.canvas.radialHoverType = cableType;
+        this.renderNodes();
       },
 
       startCableFromRadial(e, nodeId, cableType) {
         e.stopPropagation();
+        const plan = PlanManager.getCurrentPlan();
+        const fromNode = plan?.nodes.find(n => n.id === nodeId);
+        if (!fromNode) return;
+
+        // 起點輸出能力驗證（無輸出或已滿時靜默不啟動）
+        const states = PortBehaviorEngine.getSourceTypeStates(fromNode, plan.cables);
+        const st = states[cableType];
+        if (st && (st.state === 'none' || st.state === 'full')) return;
+
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         Object.assign(this.interaction, { mode: 'connectCable', targetId: nodeId, cableType });
         this.renderRadialMenu();
+        this.renderNodes();
+
         const tempPath = document.getElementById('tempCablePath');
         const style = Config.CABLE_TYPES[cableType] || Config.CABLE_TYPES.audio;
         if (tempPath) {
@@ -2673,15 +2980,52 @@
 
       finishCableConnect(targetId) {
         const fromId = this.interaction.targetId, cableType = this.interaction.cableType || 'audio';
-        this.cancelCableConnect();
         const plan = PlanManager.getCurrentPlan();
-        if (!fromId || !targetId || fromId === targetId || !plan || plan.isLocked) return;
+        if (!fromId || !targetId || fromId === targetId || !plan || plan.isLocked) {
+          this.cancelCableConnect();
+          return;
+        }
+
+        const fromNode = plan.nodes.find(n => n.id === fromId);
+        const toNode = plan.nodes.find(n => n.id === targetId);
+        let evalRes = { status: 'ok', note: '', fromPortId: null, toPortId: null, isBi: false };
+
+        // 目標為器材節點時執行接端相容判定；目標為便利貼時維持自由連線
+        if (fromNode && toNode) {
+          evalRes = PortBehaviorEngine.evaluateConnection(fromNode, toNode, cableType, plan.cables);
+          if (evalRes.status === 'block') {
+            // 紅燈靜默阻擋（無阻擋彈窗，由視覺與接不上的手感自然回饋）
+            this.cancelCableConnect();
+            return;
+          }
+        }
+
+        this.cancelCableConnect();
         AppState.canvas.visibleCableTypes.add(cableType);
-        const cable = { id: Utils.uid('cable'), from: fromId, to: targetId, type: cableType, note: '', startAngle: null, endAngle: null };
+        const cable = {
+          id: Utils.uid('cable'),
+          from: fromId,
+          to: targetId,
+          type: cableType,
+          note: evalRes.note || '',
+          startAngle: null,
+          endAngle: null,
+          fromPortId: evalRes.fromPortId || null,
+          toPortId: evalRes.toPortId || null,
+          isBi: Boolean(evalRes.isBi),
+          compatStatus: evalRes.status === 'warn' ? 'warn' : 'ok'
+        };
         plan.cables.push(cable);
         AppState.canvas.selectedEntity = { type: 'cable', id: cable.id };
         PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
-        UIController.showToast(`已建立${Config.CABLE_TYPES[cableType].label}`);
+
+        // 若右側正開啟器材節點屬性，即時刷新其連線清單與剩餘孔數
+        if (InspectorController.isOpen() && DeviceSpecService.activeNodeId) {
+          InspectorController.open('node', DeviceSpecService.activeNodeId);
+        }
+
+        const label = Config.CABLE_TYPES[cableType].label;
+        UIController.showToast(evalRes.status === 'warn' && evalRes.note ? `已建立${label}，${evalRes.note}` : `已建立${label}`);
       },
 
       cancelCableConnect() {
@@ -2691,6 +3035,8 @@
         if (fromId) this.touchNodePort(fromId, false);
         const tempPath = document.getElementById('tempCablePath');
         if (tempPath) { tempPath.classList.add('hidden'); tempPath.setAttribute('d', ''); }
+        // 立即清除所有節點的瞄準光暈與 FULL 標註
+        this.renderNodes();
       },
 
       startCableEndDrag(e, cableId, endType) {
@@ -2991,10 +3337,11 @@
           const { sx, sy, ex, ey, d } = this.computeCableGeometry(fromE, toE, startAngle, endAngle);
           const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
           const isSel = AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === c.id;
+          const markerStart = c.isBi ? `marker-start="${style.marker}"` : '';
           return `
             <g data-cable-id="${c.id}" class="pointer-events-auto cursor-pointer" onclick="event.stopPropagation();CanvasController.selectCable('${c.id}')">
               <path d="${d}" fill="none" stroke="transparent" stroke-width="14" />
-              <path d="${d}" fill="none" stroke="${style.color}" stroke-width="${isSel ? 4 : 2.6}" ${style.dash ? `stroke-dasharray="${style.dash}"` : ''} marker-end="${style.marker}" class="${style.animated ? 'cable-animated' : ''}" />
+              <path d="${d}" fill="none" stroke="${style.color}" stroke-width="${isSel ? 4 : 2.6}" ${style.dash ? `stroke-dasharray="${style.dash}"` : ''} ${markerStart} marker-end="${style.marker}" class="${style.animated ? 'cable-animated' : ''}" />
               ${isSel ? `
                 <circle data-cable-handle="start" cx="${sx}" cy="${sy}" r="6" fill="#fff" stroke="${style.color}" stroke-width="2.5" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','start')" />
                 <circle data-cable-handle="end" cx="${ex}" cy="${ey}" r="6" fill="#fff" stroke="${style.color}" stroke-width="2.5" class="cursor-grab" onpointerdown="CanvasController.startCableEndDrag(event,'${c.id}','end')" />` : ''}
@@ -3005,8 +3352,10 @@
       selectCable(cableId) {
         AppState.canvas.selectedEntity = { type: 'cable', id: cableId };
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         InspectorController.open('cable', cableId);
         this.renderCables();
+        this.renderNodes();
         this.renderRadialMenu();
       },
 
@@ -3016,17 +3365,40 @@
         const { visibleNodes, visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
         const R = Config.NODE_RADIUS;
 
+        const isConnecting = this.interaction.mode === 'connectCable';
+        const fromNode = isConnecting ? plan.nodes.find(n => n.id === this.interaction.targetId) : null;
+        // 僅於拉線中或按下 + 選單並指向某訊號時，決定要檢視的同訊號類型
+        const activeCableType = isConnecting ? this.interaction.cableType : AppState.canvas.radialHoverType;
+        const activeSourceId = isConnecting ? this.interaction.targetId : AppState.canvas.radialMenuNodeId;
+
         layer.innerHTML = visibleNodes.map(n => {
           const isSel = AppState.canvas.selectedEntity?.type === 'node' && AppState.canvas.selectedEntity?.id === n.id;
           const angle = this.getDefaultPortAngleForNode(n.id, visibleCables, angleMap);
+
+          // 拉線時的三級相容光暈（不顯示下方文字膠囊，保持畫布極簡）
+          let targetClass = '';
+          if (isConnecting && fromNode && n.id !== fromNode.id) {
+            const evalRes = PortBehaviorEngine.evaluateConnection(fromNode, n, this.interaction.cableType, plan.cables);
+            targetClass = `target-${evalRes.status}`;
+          }
+
+          // 同訊號已滿 (FULL) 僅於拉線或指向拉線選單項目時顯現
+          let fullBadgeHtml = '';
+          if (activeCableType && n.id !== activeSourceId) {
+            if (PortBehaviorEngine.isNodeDomainInputFull(n, activeCableType, plan.cables)) {
+              fullBadgeHtml = `<span class="node-full-badge">FULL</span>`;
+            }
+          }
+
           return `
             <div data-node-id="${n.id}" style="left:${n.x - R}px;top:${n.y - R}px;width:${R * 2}px;height:${R * 2}px;"
               onpointerdown="CanvasController.startNodeDrag(event,'${n.id}')"
               onmousemove="CanvasController.handleNodeMouseMove(event,'${n.id}')"
               onmouseleave="CanvasController.handleNodeMouseLeave('${n.id}')"
-              class="canvas-node pointer-events-auto absolute rounded-full bg-white flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${isSel ? 'node-selected' : ''} ${this.isNodePortVisible(n.id) ? 'port-visible' : ''}"
+              class="canvas-node pointer-events-auto absolute rounded-full bg-white flex flex-col items-center justify-center cursor-grab active:cursor-grabbing ${isSel ? 'node-selected' : ''} ${this.isNodePortVisible(n.id) ? 'port-visible' : ''} ${targetClass}"
               title="${UIController.escapeHtml(n.alias)}（連按兩下檢視屬性）">
-              <div class="w-full h-full rounded-full bg-white flex flex-col items-center justify-center gap-0.5 px-1.5 text-center overflow-hidden"
+              ${fullBadgeHtml}
+              <div class="node-ring w-full h-full rounded-full bg-white flex flex-col items-center justify-center gap-0.5 px-1.5 text-center overflow-hidden"
                 style="border:2.5px solid ${Config.CATEGORY_COLORS[n.category] || '#334155'};">
                 <div class="node-icon-neutral flex items-center justify-center shrink-0 leading-none">${n.iconHtml}</div>
                 <div class="node-label-clamp text-[10px] font-semibold text-slate-800 leading-[1.15] w-full break-words pointer-events-none">${UIController.escapeHtml(n.alias)}</div>
@@ -3057,17 +3429,37 @@
         const { visibleCables, angleMap } = graph || this.getVisibleGraph(plan);
         const angle = this.getDefaultPortAngleForNode(nodeId, visibleCables, angleMap);
         const cos = Math.cos(angle), sin = Math.sin(angle);
-        const offset = Math.min(Math.abs(cos) > 1e-4 ? 74 / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-4 ? 38 / Math.abs(sin) : Infinity) + 14;
+        const offset = Math.min(Math.abs(cos) > 1e-4 ? 78 / Math.abs(cos) : Infinity, Math.abs(sin) > 1e-4 ? 40 / Math.abs(sin) : Infinity) + 14;
         const mx = node.x + cos * (R + offset), my = node.y + sin * (R + offset);
+        const states = PortBehaviorEngine.getSourceTypeStates(node, plan.cables);
 
         layer.innerHTML = `
           <div style="left:${mx}px;top:${my}px;" onpointerdown="event.stopPropagation()"
-            class="radial-grid-menu pointer-events-auto absolute grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl w-[148px]">
-            ${Object.entries(Config.CABLE_TYPES).map(([k, i]) => `
-              <button type="button" style="background:${i.color};" onpointerdown="CanvasController.startCableFromRadial(event,'${nodeId}','${k}')" title="拉出${i.label}"
-                class="w-full py-1.5 px-2 rounded-xl text-white text-[11px] font-bold shadow-xs hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap">
-                <span class="material-icons icon-xs">${i.icon}</span><span>${i.shortLabel}</span>
-              </button>`).join('')}
+            class="radial-grid-menu pointer-events-auto absolute grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-xl w-[156px]">
+            ${Object.entries(Config.CABLE_TYPES).map(([k, i]) => {
+              const st = states[k] || { state: 'unlimited', text: '' };
+              const disabled = st.state === 'none' || st.state === 'full';
+              const badgeHtml = st.text
+                ? `<span class="text-[9px] font-mono px-1 rounded ${disabled ? 'bg-slate-200 text-slate-500' : 'bg-black/20 text-white'}">${st.text}</span>`
+                : '';
+              return `
+                <button type="button"
+                  ${disabled ? 'disabled' : ''}
+                  style="background:${disabled ? '#e2e8f0' : i.color};"
+                  onpointerdown="CanvasController.startCableFromRadial(event,'${nodeId}','${k}')"
+                  onmouseenter="CanvasController.setRadialHoverType('${k}')"
+                  onmouseleave="CanvasController.setRadialHoverType(null)"
+                  title="${disabled ? `${i.label}（${st.state === 'full' ? '輸出已滿' : '無輸出孔'}）` : `拉出${i.label}`}"
+                  class="w-full py-1.5 px-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center justify-center gap-1 whitespace-nowrap ${
+                    disabled
+                      ? 'text-slate-400 opacity-60 cursor-not-allowed'
+                      : 'text-white shadow-xs hover:brightness-110 active:scale-95 cursor-pointer'
+                  }">
+                  <span class="material-icons icon-xs">${i.icon}</span>
+                  <span>${i.shortLabel}</span>
+                  ${badgeHtml}
+                </button>`;
+            }).join('')}
           </div>`;
       },
 
@@ -3141,7 +3533,7 @@
     };
 
     /* ============================================================================
-     * InspectorController：右側屬性面板（器材節點純唯讀＋接端性能建檔＋額外器材註銷）
+     * InspectorController：右側屬性面板（節點連線單行列表＋接端性能＋額外器材註銷）
      * ============================================================================ */
     const InspectorController = {
       pendingDeleteCustomId: null,
@@ -3152,6 +3544,48 @@
         this.pendingDeleteCustomId = null;
         clearTimeout(this.pendingDeleteTimer);
         this.pendingDeleteTimer = null;
+      },
+
+      renderNodeCablesSection(plan, node) {
+        const linkedCables = (plan?.cables || []).filter(c => c.from === node.id || c.to === node.id);
+        const listHtml = !linkedCables.length
+          ? `<div class="py-1.5 text-[11px] text-slate-400">此器材尚無連線</div>`
+          : linkedCables.map(c => {
+              const isOutgoing = c.from === node.id;
+              const peerId = isOutgoing ? c.to : c.from;
+              const peerLabel = PlanManager.getEntityLabel(plan, peerId);
+              const dirSymbol = c.isBi ? '↔' : (isOutgoing ? '→' : '←');
+              const dirText = c.isBi ? '雙向' : (isOutgoing ? '輸出至' : '來自');
+              const style = Config.CABLE_TYPES[c.type] || Config.CABLE_TYPES.audio;
+              const needsAdapter = (c.compatStatus === 'warn' || String(c.note || '').includes('需轉接')) && c.note;
+
+              return `
+                <div onclick="CanvasController.selectCable('${c.id}')" title="點擊檢視或編輯此連線"
+                  class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border border-slate-100 bg-white hover:bg-slate-50 cursor-pointer transition-colors">
+                  <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden text-[11px]">
+                    <span class="w-2 h-2 rounded-full shrink-0" style="background:${style.color}"></span>
+                    <span class="text-[10px] font-medium text-slate-400 shrink-0">${dirText}</span>
+                    <span class="font-semibold text-slate-700 shrink-0">${dirSymbol} ${UIController.escapeHtml(peerLabel)}</span>
+                    ${needsAdapter
+                      ? `<span class="text-[10px] text-amber-600 font-semibold truncate" title="${UIController.escapeAttr(c.note)}">⚠ ${UIController.escapeHtml(c.note)}</span>`
+                      : ''
+                    }
+                  </div>
+                  ${!plan.isLocked ? `
+                    <button type="button" onclick="event.stopPropagation();InspectorController.deleteCableFromNode('${c.id}','${node.id}')" title="刪除此連線並釋放孔位"
+                      class="w-5 h-5 rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors">
+                      <span class="material-icons icon-xs">close</span>
+                    </button>` : ''}
+                </div>`;
+            }).join('');
+
+        return `
+          <div id="inspectorNodeCablesSection" class="pt-3 border-t border-slate-100 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-slate-600">此器材連線 (${linkedCables.length})</span>
+            </div>
+            <div class="space-y-1">${listHtml}</div>
+          </div>`;
       },
 
       open(type, id) {
@@ -3170,7 +3604,6 @@
           DeviceSpecService.resetEditorState(node.id);
           const isCustom = Boolean(node.isCustom || String(node.sourceKey || '').startsWith('custom_'));
           title.textContent = isCustom ? '額外器材節點屬性' : '器材節點屬性';
-          const linkedCount = plan.cables.filter(c => c.from === id || c.to === id).length;
           body.innerHTML = `
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
               <span class="node-icon-neutral flex items-center justify-center shrink-0">${node.iconHtml}</span>
@@ -3191,8 +3624,8 @@
               ${node.model ? `<div><div class="font-semibold text-slate-500 mb-1">廠牌型號</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 font-mono break-words">${UIController.escapeHtml(node.model)}</div></div>` : ''}
               ${node.manualUrl ? `<a href="${UIController.escapeAttr(node.manualUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-600 hover:underline font-medium"><span class="material-icons icon-sm">menu_book</span>開啟原廠說明書 / 教學</a>` : ''}
               <div><div class="font-semibold text-slate-500 mb-1">配置備註</div><div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 whitespace-pre-wrap break-words min-h-[44px]">${UIController.escapeHtml(node.note || '—')}</div></div>
-              <div class="text-[11px] text-slate-400">已連接訊號線：${linkedCount} 條</div>
             </div>
+            ${this.renderNodeCablesSection(plan, node)}
             ${DeviceSpecService.renderInspectorSection(node)}
             <div class="pt-2 border-t border-slate-100 space-y-2">
               <button type="button" onclick="CanvasController.returnNodeToCatalog('${node.id}')" class="w-full py-2 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition-colors cursor-pointer">撤回器材庫</button>
@@ -3203,8 +3636,9 @@
           const cable = plan.cables.find(c => c.id === id);
           if (!cable) return;
           title.textContent = '訊號連線屬性';
+          const dirSymbol = cable.isBi ? '↔' : '→';
           body.innerHTML = `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 font-semibold text-slate-800">${UIController.escapeHtml(PlanManager.getEntityLabel(plan, cable.from))} → ${UIController.escapeHtml(PlanManager.getEntityLabel(plan, cable.to))}</div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 font-semibold text-slate-800">${UIController.escapeHtml(PlanManager.getEntityLabel(plan, cable.from))} ${dirSymbol} ${UIController.escapeHtml(PlanManager.getEntityLabel(plan, cable.to))}</div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1.5">訊號類型</label>
               <div class="grid grid-cols-2 gap-1.5">
@@ -3240,6 +3674,21 @@
         this.clearPendingDelete();
         DeviceSpecService.resetEditorState(null);
         document.getElementById('inspectorPanel')?.classList.add('hidden');
+      },
+
+      deleteCableFromNode(cableId, nodeId) {
+        const plan = PlanManager.getCurrentPlan();
+        if (!plan || plan.isLocked) return;
+        plan.cables = plan.cables.filter(c => c.id !== cableId);
+        if (AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === cableId) {
+          AppState.canvas.selectedEntity = { type: 'node', id: nodeId };
+        }
+        CanvasController.renderCables();
+        CanvasController.renderNodes();
+        CanvasController.renderRadialMenu();
+        LayerController.render();
+        PlanManager.saveToStorage();
+        this.open('node', nodeId);
       },
 
       async requestDeleteCustomEquipment(nodeId) {
@@ -3278,8 +3727,11 @@
         const plan = PlanManager.getCurrentPlan(), cable = plan?.cables.find(c => c.id === cableId);
         if (!cable || plan.isLocked) return;
         cable.type = newType;
+        cable.fromPortId = null;
+        cable.toPortId = null;
         AppState.canvas.visibleCableTypes.add(newType);
         CanvasController.renderCables();
+        CanvasController.renderNodes();
         LayerController.render();
         this.open('cable', cableId);
         PlanManager.saveToStorage();
@@ -3297,6 +3749,8 @@
         AppState.canvas.selectedEntity = null;
         this.close();
         CanvasController.renderCables();
+        CanvasController.renderNodes();
+        CanvasController.renderRadialMenu();
         LayerController.render();
         PlanManager.saveToStorage();
       },
@@ -3406,7 +3860,9 @@
       if (e.key === 'Escape') {
         if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
         AppState.canvas.radialMenuNodeId = null;
+        AppState.canvas.radialHoverType = null;
         CanvasController.setTool('select');
+        CanvasController.renderNodes();
         CanvasController.renderRadialMenu();
         UIController.closeAllDropdowns();
       } else if (e.key === 'Delete' || e.key === 'Backspace') {
