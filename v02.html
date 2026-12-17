@@ -586,7 +586,7 @@
         roots: {
           audio: { label: '音訊', color: '#2563eb', dash: '', order: 10, active: true, branches: { xlr: { label: 'XLR', order: 10, active: true }, '6_35mm': { label: '6.35mm', order: 20, active: true }, '3_5mm': { label: '3.5mm', order: 30, active: true }, rca: { label: 'RCA', order: 40, active: true }, usb_a: { label: 'USB_A', order: 50, active: true }, usb_c: { label: 'USB_C', order: 60, active: true } } },
           video: { label: '視訊', color: '#059669', dash: '', order: 20, active: true, branches: { hdmi: { label: 'HDMI', order: 10, active: true }, usb_c: { label: 'USB_C', order: 20, active: true }, wifi: { label: 'wifi', order: 30, active: true, dash: '6,4' }, ethernet: { label: '乙太', order: 40, active: true } } },
-          network: { label: '網路', color: '#0d9488', dash: '', order: 30, active: true, branches: { wifi: { label: 'wifi', order: 10, active: true, color: '#9333ea', dash: '6,4' }, ethernet: { label: '乙太', order: 20, active: true } } }
+          network: { label: '網路', color: '#9333ea', dash: '', order: 30, active: true, branches: { wifi: { label: 'wifi', order: 10, active: true, dash: '6,4' }, ethernet: { label: '乙太', order: 20, active: true } } }
         }
       },
       data: null,
@@ -600,6 +600,10 @@
           if (!rr || typeof rr !== 'object') continue;
           const base = merged.roots[rk] || { label: rr.label || rk, color: rr.color || this.pickNextColor(), dash: rr.dash || '', order: rr.order ?? 99, active: rr.active !== false, branches: {} };
           merged.roots[rk] = { ...base, ...rr, branches: { ...(base.branches || {}), ...(rr.branches || {}) } };
+        }
+        // 相容防呆：若 Firestore 的 extensions/signal_taxonomy 仍存有舊藍綠色 (#0d9488)，自動統一為紫色 (#9333ea)
+        if (merged.roots.network && String(merged.roots.network.color || '').toLowerCase() === '#0d9488') {
+          merged.roots.network.color = '#9333ea';
         }
         this.data = merged;
         EventBus.emit('signals:updated');
