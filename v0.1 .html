@@ -95,7 +95,7 @@
   <!-- 改用 hr 或直接省略（若要保留垂直細線，可改為給 #planTabsContainer 加上 sm:border-l sm:border-slate-200/90 sm:pl-2） -->
 
       <!-- 多方案分頁與超過 4 份時之切換下拉選單 -->
-      <div id="planTabsContainer" class="flex items-center gap-1.5 overflow-x-auto min-w-0 py-1"></div>
+      <div id="planTabsContainer" class="flex items-center gap-1.5 overflow-x-auto min-w-0 py-1 sm:border-l sm:border-slate-200/90 sm:pl-2"></div>
       <div id="planDropdownWrapper" class="hidden relative shrink-0">
         <button type="button" id="planSwitcherBtn" onclick="UIController.toggleDropdown('planSwitcherMenu', event)"
           class="max-w-[220px] sm:max-w-[320px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium shadow-sm transition-colors cursor-pointer">
@@ -106,34 +106,30 @@
         <div id="planSwitcherMenu" class="hidden absolute left-0 mt-1.5 w-64 bg-white rounded-2xl shadow-xl border border-slate-200/90 py-1.5 z-40 text-xs"></div>
       </div>
 
+      <!-- 加上 mr-auto 將右側同步鈕推到底 -->
       <button type="button" id="addPlanBtn" onclick="PlanManager.createNewPlan()" title="建立新配置方案（空白畫布，最多 8 個）"
-        class="shrink-0 w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200/90 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+        class="mr-auto shrink-0 w-7 h-7 rounded-xl bg-slate-100 hover:bg-slate-200/90 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
         <span class="material-icons icon-base">add</span>
       </button>
-    </div>
 
-    <!-- 右側整合式同步與儲存狀態鈕 -->
-    <div class="flex items-center shrink-0">
-      <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表與雲端字典"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
-        <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
-        <span id="syncLabel" class="hidden sm:inline">同步中 · 已存</span>
-      </button>
-    </div>
+    <!-- 直接作為 header 直屬元素，省掉外層 div -->
+    <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表與雲端字典"
+      class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
+      <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+      <span id="syncLabel" class="hidden sm:inline">同步中 · 已存</span>
+    </button>
   </header>
 
   <!-- 主工作區：中央無限畫布 + 右側分頁邊欄 -->
   <div class="flex-1 flex min-h-0 relative">
     <main id="canvasViewport" class="flex-1 relative overflow-hidden canvas-plain-bg touch-none">
-      <!-- 右側邊欄召喚鈕 -->
       <button type="button" id="sidebarToggleBtn" onclick="UIController.toggleSidebar()" onpointerdown="event.stopPropagation()" title="隱藏右側工具欄"
-        class="absolute top-3 right-0 z-30 h-9 pl-2.5 pr-2.5 rounded-l-xl bg-white/95 backdrop-blur-md hover:bg-slate-50 border border-r-0 border-slate-200/90 shadow-sm flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer select-none">
+        class="absolute top-3 right-0 z-30 h-9 px-2.5 rounded-l-xl bg-white/95 backdrop-blur-md hover:bg-slate-50 border border-r-0 border-slate-200/90 shadow-sm flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer select-none">
         <span id="sidebarToggleIcon" class="material-icons icon-base text-slate-500">chevron_right</span>
         <span id="sidebarToggleLabel">隱藏</span>
       </button>
 
-      <!-- 區域框／便利貼繪製模式提示 -->
-      <div id="activeToolBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium shadow-lg ring-1 ring-white/10">
+      <div id="activeToolBanner" role="status" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium shadow-lg ring-1 ring-white/10">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
         <span id="activeToolBannerText">點擊畫布放置</span>
         <button type="button" onclick="CanvasController.setTool('select')" title="切回移動模式"
@@ -142,7 +138,7 @@
         </button>
       </div>
 
-      <!-- 畫布世界座標容器 -->
+      <!-- 畫布世界座標容器（5 層獨立 DOM，不可合併） -->
       <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left pointer-events-none" style="width: 3200px; height: 2200px;">
         <div id="zonesLayer" class="absolute inset-0 pointer-events-none"></div>
         <svg id="cablesSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
@@ -162,7 +158,7 @@
         <span>滑動或雙指平移 · Ctrl/捏合縮放 · 連按器材看屬性 · 點圓周 + 拉線</span>
       </div>
 
-      <!-- 右下角縮放與視角控制列 -->
+      <!-- 右下角縮放與視角控制列（分隔線維持或改用 border-l） -->
       <div class="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-sm">
         <button type="button" onclick="CanvasController.zoomBy(-0.1)" title="縮小畫布" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons icon-base">remove</span>
@@ -171,8 +167,7 @@
         <button type="button" onclick="CanvasController.zoomBy(0.1)" title="放大畫布" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons icon-base">add</span>
         </button>
-        <div class="h-4 w-px bg-slate-200 mx-1"></div>
-        <button type="button" onclick="CanvasController.fitToContent()" title="置中並適應所有物件" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+        <button type="button" onclick="CanvasController.fitToContent()" title="置中並適應所有物件" class="ml-1 pl-1 border-l border-slate-200 w-8 h-7 rounded-r-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons icon-base">fit_screen</span>
         </button>
         <button type="button" onclick="CanvasController.resetView()" title="重設畫布位置與縮放 (100%)" class="px-2.5 h-7 rounded-xl hover:bg-slate-100 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
@@ -181,17 +176,16 @@
       </div>
     </main>
 
-    <!-- 右側邊欄：器材庫 / 繪製工具 / 圖層 + 覆蓋式屬性檢查器 -->
+    <!-- 右側邊欄 -->
     <aside id="equipmentSidebar" class="relative w-72 sm:w-80 bg-white border-l border-slate-200/90 flex flex-col shrink-0 z-20 transition-all duration-200 shadow-[-2px_0_12px_rgba(15,23,42,0.03)]">
+      <!-- 樣式直接寫在 material-icons span 上，少一層 div -->
       <div id="sidebarReturnOverlay" class="hidden pointer-events-none absolute inset-0 z-30 bg-emerald-500/15 backdrop-blur-[2px] border-2 border-dashed border-emerald-500 flex flex-col items-center justify-center gap-2 text-emerald-800">
-        <div class="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg">
-          <span class="material-icons" style="font-size: 24px;">keyboard_return</span>
-        </div>
+        <span class="material-icons w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-lg" style="font-size: 24px;">keyboard_return</span>
         <span class="text-xs font-bold bg-white/95 px-3.5 py-1.5 rounded-full shadow-sm border border-emerald-200">放開滑鼠即可歸還器材庫</span>
       </div>
 
-      <!-- 頂部三並列分頁 -->
-      <div class="grid grid-cols-3 border-b border-slate-200/80 bg-slate-50/40 shrink-0">
+      <!-- 改用 nav 標籤，語意更清楚 -->
+      <nav class="grid grid-cols-3 border-b border-slate-200/80 bg-slate-50/40 shrink-0">
         <button type="button" id="sidebarTab_catalog" onclick="SidebarController.setTab('catalog')" title="可用器材庫"
           class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-slate-900 text-[11px] font-semibold text-slate-900 bg-white transition-colors cursor-pointer whitespace-nowrap">
           <span class="material-icons icon-sm">inventory_2</span><span>器材庫</span>
@@ -204,7 +198,7 @@
           class="flex items-center justify-center gap-1 py-2.5 px-1.5 border-b-2 border-transparent text-[11px] font-medium text-slate-500 hover:text-slate-900 hover:bg-white/60 transition-colors cursor-pointer whitespace-nowrap">
           <span class="material-icons icon-sm">layers</span><span>圖層</span>
         </button>
-      </div>
+      </nav>
 
       <!-- 分頁 1：可用器材庫 -->
       <div id="sidebarPane_catalog" class="flex-1 flex flex-col min-h-0">
