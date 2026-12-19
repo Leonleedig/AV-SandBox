@@ -1113,7 +1113,7 @@
       }
     };
 
-    /* ============================================================================
+/* ============================================================================
      * [3. DOMAIN] 三維接端引擎、器材接端建檔服務與多方案管理／匯出
      * ============================================================================ */
     const PortEngine = {
@@ -1264,24 +1264,20 @@
         const roots = SignalRegistry.getActiveRoots(), branches = this.draft.root ? SignalRegistry.getActiveBranches(this.draft.root) : [];
         const qtyDisplay = this.draft.qty === null ? '∞' : String(this.draft.qty);
 
+        // 移除左右兩個外層 div，改用 ml-auto 將數量與關閉鈕推到右側
         const listHtml = !ports.length
           ? `<div class="py-2 text-[11px] text-slate-400">尚未登記（假設全字典選項皆可用）</div>`
           : ports.map((p, i) => {
               const vis = SignalRegistry.resolveVisual(p.root, p.branch), isZero = p.count === 0, isFull = p.count !== null && p.count > 0 && p.remaining === 0;
               const cnt = p.count === null ? '∞' : (isZero ? '0（無此接端）' : `餘 ${p.remaining}/${p.count}`);
-              return `
-                <div class="py-1.5 flex items-center justify-between gap-2 text-[11px] ${isZero ? 'opacity-50' : ''}">
-                  <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold shrink-0">${this.DIR_TEXT[p.dir] || p.dir}</span>
-                    <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${vis.color};"></span>
-                    <span class="font-semibold text-slate-800">${esc(vis.rootLabel)}</span>
-                    <span class="text-slate-400">·</span><span class="text-slate-600">${esc(vis.branchLabel || '通用')}</span>
-                  </div>
-                  <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="font-mono ${isFull ? 'text-rose-600 font-bold' : 'text-slate-500'}">${cnt}</span>
-                    ${this.isEditing ? `<button type="button" onclick="DeviceSpecService.removePort('${safeKey}','${safeName}',${i})" title="移除此接端" class="w-5 h-5 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center cursor-pointer"><span class="material-icons icon-xs">close</span></button>` : ''}
-                  </div>
-                </div>`;
+              return `<div class="py-1.5 flex items-center gap-1.5 text-[11px] ${isZero ? 'opacity-50' : ''}">
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold shrink-0">${this.DIR_TEXT[p.dir] || p.dir}</span>
+                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${vis.color};"></span>
+                <span class="font-semibold text-slate-800 truncate">${esc(vis.rootLabel)}</span>
+                <span class="text-slate-400">·</span><span class="text-slate-600 truncate">${esc(vis.branchLabel || '通用')}</span>
+                <span class="ml-auto font-mono shrink-0 ${isFull ? 'text-rose-600 font-bold' : 'text-slate-500'}">${cnt}</span>
+                ${this.isEditing ? `<button type="button" onclick="DeviceSpecService.removePort('${safeKey}','${safeName}',${i})" title="移除此接端" class="w-5 h-5 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer"><span class="material-icons icon-xs">close</span></button>` : ''}
+              </div>`;
             }).join('');
 
         let editorHtml = '';
@@ -1326,20 +1322,19 @@
           ? 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-medium transition-colors cursor-pointer shrink-0'
           : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors cursor-pointer shrink-0';
 
+        // 標題列改用 header + mr-auto，移除內層 div
         return `
-          <div id="inspectorPortSpecSection" class="pt-3 border-t border-slate-100 space-y-2">
-            <div class="flex items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-semibold text-slate-600">接端性能</span>
-                <span class="text-[11px] ${st.hasSpec ? 'font-medium text-emerald-600' : 'text-slate-400'}">${st.hasSpec ? `${ports.length} 組設定` : '未建檔（自由）'}</span>
-              </div>
+          <section id="inspectorPortSpecSection" class="pt-3 border-t border-slate-100 space-y-2">
+            <header class="flex items-center gap-1.5">
+              <span class="font-semibold text-slate-600 shrink-0">接端性能</span>
+              <span class="mr-auto text-[11px] truncate ${st.hasSpec ? 'font-medium text-emerald-600' : 'text-slate-400'}">${st.hasSpec ? `${ports.length} 組設定` : '未建檔（自由）'}</span>
               <button type="button" onclick="DeviceSpecService.toggleEditor()" class="${btnCls}">
                 <span class="material-icons" style="font-size:13px;">${this.isEditing ? 'check' : 'tune'}</span><span>${this.isEditing ? '完成' : '設定'}</span>
               </button>
-            </div>
+            </header>
             <div class="divide-y divide-slate-100">${listHtml}</div>
             ${editorHtml}
-          </div>`;
+          </section>`;
       },
       toggleEditor() { this.isEditing = !this.isEditing; this.inlineAddMode = null; this.refreshInspectorSection(); },
       onDirChange(v) { this.draft.dir = v; this.refreshInspectorSection(); },
@@ -1542,7 +1537,7 @@
           $('planSwitcherCount').textContent = `${count}/${Config.MAX_PLANS}`;
           $('planSwitcherMenu').innerHTML = AppState.plans.map(p => {
             const act = p.id === AppState.currentPlanId;
-            return `<div class="flex items-center justify-between gap-1 px-2.5 py-1 hover:bg-slate-50 ${act ? 'bg-slate-100/90 font-semibold text-slate-900' : 'text-slate-600'}">
+            return `<div class="flex items-center gap-1 px-2.5 py-1 hover:bg-slate-50 ${act ? 'bg-slate-100/90 font-semibold text-slate-900' : 'text-slate-600'}">
               <button type="button" onclick="PlanManager.switchPlan('${p.id}')" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-1 pl-1 cursor-pointer">${badge(p, false)}<span class="truncate">${esc(p.name)}</span></button>
               <button type="button" onclick="PlanManager.closePlanTab('${p.id}',event)" title="關閉此分頁" class="w-5 h-5 rounded-md hover:bg-slate-200/80 text-slate-400 hover:text-slate-700 flex items-center justify-center shrink-0 cursor-pointer"><span class="material-icons icon-xs">close</span></button>
             </div>`;
@@ -1716,13 +1711,7 @@
           ctx.beginPath(); ctx.roundRect(x, y, 192, 108, 10); ctx.fill(); ctx.stroke();
           ctx.fillStyle = 'rgba(253,230,138,.75)'; ctx.beginPath(); ctx.roundRect(x, y, 192, 26, [10, 10, 0, 0]); ctx.fill();
           ctx.fillStyle = '#78350f'; ctx.font = 'bold 11px "Noto Sans TC",sans-serif'; ctx.fillText(String(nt.title ?? '討論便利貼').slice(0, 14), x + 10, y + 17);
-          ctx.font = '12px "Noto Sans TC",sans-serif'; String(nt.text || '').split('\n').slice(0, 4).forEach((l, i) => ctx.fillText(l.slice(0, 16), x + 10, y + 44 + i * 17));
-        });
-
-        this.downloadUrl(cv.toDataURL('image/png'), `${plan.name.replace(/[\\/:*?"<>|]/g, '_')}.png`);
-        UIController.showToast(`已匯出圖檔：${plan.name}.png`);
-      }
-    };
+          ctx.font = '12px "Noto Sans TC",sans-serif'; String(nt.text || '').split('\n').slice(0, 4).forEach((l, i) => ctx.fillText(l.slice(0, 16), x +
 
 /* ============================================================================
      * [4. CANVAS] 無限畫布引擎、幾何計算、沿線字、分欄式拉線選單與物件互動
