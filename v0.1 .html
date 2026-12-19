@@ -200,105 +200,105 @@
         </button>
       </nav>
 
-      <!-- 分頁 1：可用器材庫 -->
-      <div id="sidebarPane_catalog" class="flex-1 flex flex-col min-h-0">
-        <div class="p-3 border-b border-slate-100 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-xs font-bold text-slate-800 tracking-wide truncate">DragManage 清冊</span>
-              <a id="sourceCatalogLink" href="#" target="_blank" rel="noopener noreferrer" title="開啟原始 DragManage 設備清冊網頁"
-                class="text-slate-400 hover:text-slate-700 inline-flex items-center shrink-0 transition-colors">
-                <span class="material-icons icon-sm">open_in_new</span>
-              </a>
-              <button type="button" onclick="CloudService.fetchCustomEquipment(true)" title="從雲端重新整理額外器材"
-                class="text-slate-400 hover:text-indigo-600 inline-flex items-center shrink-0 transition-colors cursor-pointer">
-                <span class="material-icons icon-sm">sync</span>
-              </button>
-            </div>
-            <span id="catalogCountBadge" class="text-[11px] text-slate-500 font-medium bg-slate-100 px-2 py-0.5 rounded-full shrink-0">0/0 可用</span>
+<!-- 分頁 1：可用器材庫 -->
+      <section id="sidebarPane_catalog" class="flex-1 flex flex-col min-h-0">
+        <div class="p-3 border-b border-slate-100 flex flex-col gap-2.5">
+          <!-- 拿掉內層 div，改用 mr-auto 把數量徽章推到最右 -->
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-bold text-slate-800 tracking-wide truncate mr-auto">DragManage 清冊</span>
+            <a id="sourceCatalogLink" href="#" target="_blank" rel="noopener noreferrer" title="開啟原始 DragManage 設備清冊網頁"
+              class="text-slate-400 hover:text-slate-700 inline-flex items-center shrink-0 transition-colors">
+              <span class="material-icons icon-sm">open_in_new</span>
+            </a>
+            <button type="button" onclick="CloudService.fetchCustomEquipment(true)" title="從雲端重新整理額外器材"
+              class="text-slate-400 hover:text-indigo-600 inline-flex items-center shrink-0 transition-colors cursor-pointer">
+              <span class="material-icons icon-sm">sync</span>
+            </button>
+            <span id="catalogCountBadge" class="text-[11px] text-slate-500 font-medium bg-slate-100 px-2 py-0.5 rounded-full shrink-0 ml-1">0/0 可用</span>
           </div>
 
-          <div class="relative">
+          <label class="relative block">
             <span class="material-icons icon-base text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
             <input type="text" id="equipmentSearchInput" oninput="SidebarController.render()" placeholder="搜尋代稱、本名、位置或型號..."
               class="w-full pl-8 pr-3 py-1.5 bg-slate-100/80 border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400 focus:ring-2 focus:ring-slate-900/5 transition-all">
-          </div>
+          </label>
 
           <div id="categoryChips" class="flex items-center gap-1 overflow-x-auto pb-0.5"></div>
         </div>
 
         <div id="sidebarEquipmentList" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
 
-        <div class="p-2.5 border-t border-slate-100 bg-slate-50/70">
+        <footer class="p-2.5 border-t border-slate-100 bg-slate-50/70">
           <button type="button" onclick="UIController.openCustomEquipmentModal()"
             class="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 hover:border-slate-500 hover:bg-white text-xs font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5 transition-all cursor-pointer">
-            <span class="material-icons icon-base">add_circle_outline</span>
-            <span>登錄額外規劃器材 (+1)</span>
+            <span class="material-icons icon-base">add_circle_outline</span>登錄額外規劃器材 (+1)
           </button>
-        </div>
-      </div>
+        </footer>
+      </section>
 
       <!-- 分頁 2：繪製工具 -->
-      <div id="sidebarPane_tools" class="hidden flex-1 overflow-y-auto p-3 space-y-3">
-        <div class="text-[11px] font-semibold text-slate-400 px-0.5">畫布元件與互動道具</div>
-        <div class="space-y-2">
-          <button type="button" id="toolBtn_select" onclick="CanvasController.setTool('select')"
-            class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-900 bg-slate-900 text-white text-left shadow-sm transition-all cursor-pointer">
-            <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">near_me</span></div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold">移動 / 選取</div>
-              <div class="text-[11px] opacity-75 mt-0.5 leading-snug">拖移器材與區域框、雙擊器材看屬性、拖回右側歸還</div>
-            </div>
-          </button>
-          <button type="button" id="toolBtn_zone" onclick="CanvasController.setTool('zone')"
-            class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800 text-left transition-all cursor-pointer">
-            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">crop_free</span></div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold">場地區域框</div>
-              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，建立主舞台、觀眾席或音控室分區</div>
-            </div>
-          </button>
-          <button type="button" id="toolBtn_note" onclick="CanvasController.setTool('note')"
-            class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800 text-left transition-all cursor-pointer">
-            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">sticky_note_2</span></div>
-            <div class="min-w-0">
-              <div class="text-xs font-bold">討論便利貼</div>
-              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，釘選現場走線備註或團隊討論批註</div>
-            </div>
-          </button>
-        </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-[11px] text-slate-500">
+      <section id="sidebarPane_tools" class="hidden flex-1 overflow-y-auto p-3 flex flex-col gap-2">
+        <div class="text-[11px] font-semibold text-slate-400 px-0.5 mb-1">畫布元件與互動道具</div>
+
+        <!-- 3 顆工具按鈕：樣式直接寫在 icon span 上，各少一層 div -->
+        <button type="button" id="toolBtn_select" onclick="CanvasController.setTool('select')"
+          class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-900 bg-slate-900 text-white text-left shadow-sm transition-all cursor-pointer">
+          <span class="material-icons w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0 mt-0.5">near_me</span>
+          <div class="min-w-0">
+            <div class="text-xs font-bold">移動 / 選取</div>
+            <p class="text-[11px] opacity-75 mt-0.5 leading-snug">拖移器材與區域框、雙擊器材看屬性、拖回右側歸還</p>
+          </div>
+        </button>
+
+        <button type="button" id="toolBtn_zone" onclick="CanvasController.setTool('zone')"
+          class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800 text-left transition-all cursor-pointer">
+          <span class="material-icons w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">crop_free</span>
+          <div class="min-w-0">
+            <div class="text-xs font-bold">場地區域框</div>
+            <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，建立主舞台、觀眾席或音控室分區</p>
+          </div>
+        </button>
+
+        <button type="button" id="toolBtn_note" onclick="CanvasController.setTool('note')"
+          class="w-full flex items-start gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-slate-400 hover:shadow-xs text-slate-800 text-left transition-all cursor-pointer">
+          <span class="material-icons w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">sticky_note_2</span>
+          <div class="min-w-0">
+            <div class="text-xs font-bold">討論便利貼</div>
+            <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，釘選現場走線備註或團隊討論批註</p>
+          </div>
+        </button>
+
+        <div class="mt-1 p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-[11px] text-slate-500">
           <div class="font-semibold text-slate-700 flex items-center gap-1">
-            <span class="material-icons icon-sm text-slate-400">tips_and_updates</span><span>拉線與檢視小提示</span>
+            <span class="material-icons icon-sm text-slate-400">tips_and_updates</span>拉線與檢視小提示
           </div>
           <p class="leading-relaxed">• 點擊器材圓周上的 <span class="font-semibold text-slate-700">+</span> 拉線點即可依該器材接端規格選擇對應連線（未建檔器材顯示全部字典選項）。</p>
           <p class="leading-relaxed">• 切換至右側 <span class="font-semibold text-slate-700">「圖層」</span> 分頁，可自由勾選各器材分類、訊號根分類、沿線字、區域框與便利貼的顯示狀態。</p>
         </div>
-      </div>
+      </section>
 
       <!-- 分頁 3：圖層顯示控制 -->
-      <div id="sidebarPane_layers" class="hidden flex-1 flex flex-col min-h-0">
-        <div class="px-3 py-2.5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
-          <span class="text-xs font-bold text-slate-700">畫布顯示圖層</span>
-          <div class="flex items-center gap-2 text-[11px]">
-            <button type="button" onclick="LayerController.setAll(true)" class="text-slate-600 hover:text-slate-900 font-medium cursor-pointer">全開</button>
-            <span class="text-slate-300">|</span>
-            <button type="button" onclick="LayerController.setAll(false)" class="text-slate-500 hover:text-rose-600 font-medium cursor-pointer">全關</button>
-          </div>
-        </div>
+      <section id="sidebarPane_layers" class="hidden flex-1 flex flex-col min-h-0">
+        <!-- 拿掉右側按鈕群的外層 div，改用 mr-auto -->
+        <header class="px-3 py-2.5 border-b border-slate-100 flex items-center gap-2 bg-white shrink-0 text-[11px]">
+          <span class="text-xs font-bold text-slate-700 mr-auto">畫布顯示圖層</span>
+          <button type="button" onclick="LayerController.setAll(true)" class="text-slate-600 hover:text-slate-900 font-medium cursor-pointer">全開</button>
+          <span class="text-slate-300">|</span>
+          <button type="button" onclick="LayerController.setAll(false)" class="text-slate-500 hover:text-rose-600 font-medium cursor-pointer">全關</button>
+        </header>
         <div id="layersPanelBody" class="flex-1 overflow-y-auto p-3 space-y-4"></div>
-      </div>
+      </section>
 
       <!-- 屬性檢查器覆蓋層 -->
-      <div id="inspectorPanel" class="hidden absolute inset-0 z-40 bg-white flex flex-col">
-        <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+      <section id="inspectorPanel" class="hidden absolute inset-0 z-40 bg-white flex flex-col">
+        <header class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
           <span id="inspectorTitle" class="text-xs font-bold text-slate-800">項目屬性</span>
           <button type="button" onclick="InspectorController.close()" class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
             <span class="material-icons icon-base">close</span>
           </button>
-        </div>
+        </header>
         <div id="inspectorBody" class="flex-1 overflow-y-auto p-4 space-y-4 text-xs"></div>
-      </div>
+      </section>
     </aside>
   </div>
 
