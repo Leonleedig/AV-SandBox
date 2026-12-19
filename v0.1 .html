@@ -2434,7 +2434,7 @@
       }
     };
 
-    /* ============================================================================
+/* ============================================================================
      * [5. UI] 側邊欄器材庫、圖層控制、屬性檢查器與全域互動狀態控制器
      * ============================================================================ */
     const SidebarController = {
@@ -2484,9 +2484,14 @@
           if (items.length === 1) return this.renderEquipmentCard(items[0]);
           const open = AppState.expandedItemGroups.has(name) || Boolean(kw), f = items[0];
           return `<div class="rounded-xl bg-slate-100/80 border border-slate-200/60 overflow-hidden">
-            <button type="button" onclick="SidebarController.toggleItemGroup('${escAttr(name)}')" class="w-full px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-200/60 transition-colors cursor-pointer text-left">
-              <div class="flex items-center gap-2.5 min-w-0"><span class="text-slate-600 flex items-center justify-center shrink-0">${f.iconHtml}</span><div class="min-w-0"><div class="text-xs font-bold text-slate-800 truncate">${esc(name)}</div><div class="text-[10px] text-slate-400 truncate">${esc(f.category)}</div></div></div>
-              <div class="flex items-center gap-1 shrink-0"><span class="text-[11px] font-semibold text-slate-500 bg-white/80 px-1.5 py-0.5 rounded-md">${items.length}</span><span class="material-icons icon-base text-slate-400 transition-transform ${open ? 'rotate-180' : ''}">expand_more</span></div>
+            <button type="button" onclick="SidebarController.toggleItemGroup('${escAttr(name)}')" class="w-full px-3 py-2 flex items-center gap-2.5 hover:bg-slate-200/60 transition-colors cursor-pointer text-left">
+              <span class="text-slate-600 flex items-center justify-center shrink-0">${f.iconHtml}</span>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-bold text-slate-800 truncate">${esc(name)}</div>
+                <div class="text-[10px] text-slate-400 truncate">${esc(f.category)}</div>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-500 bg-white/80 px-1.5 py-0.5 rounded-md shrink-0">${items.length}</span>
+              <span class="material-icons icon-base text-slate-400 transition-transform shrink-0 ${open ? 'rotate-180' : ''}">expand_more</span>
             </button>
             ${open ? `<div class="px-1.5 pb-1.5 space-y-1">${items.map(it => this.renderEquipmentCard(it, true)).join('')}</div>` : ''}
           </div>`;
@@ -2542,20 +2547,20 @@
         const cats = this.getAllCategories(), roots = this.getAllCableRoots(), cCnt = {}, kCnt = {};
         plan.cables.forEach(c => { cCnt[c.root] = (cCnt[c.root] || 0) + 1; });
         plan.nodes.forEach(n => { const k = n.category || '未分類'; kCnt[k] = (kCnt[k] || 0) + 1; });
-        const row = (chk, fn, col, lbl, cnt) => `<label class="flex items-center justify-between py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs transition-colors"><span class="flex items-center gap-2.5 text-slate-700 font-medium"><input type="checkbox" ${chk ? 'checked' : ''} onchange="${fn}" style="accent-color:${col};" class="rounded cursor-pointer">${lbl}</span>${cnt !== null ? `<span class="text-[10px] font-mono text-slate-400">${cnt}</span>` : ''}</label>`;
-        const hdr = (t, m) => `<div class="flex items-center justify-between px-1 pb-1"><span class="text-[11px] font-bold text-slate-400">${t}</span><div class="flex items-center gap-1.5 text-[10px]"><button type="button" onclick="LayerController.${m}(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button><span class="text-slate-300">/</span><button type="button" onclick="LayerController.${m}(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button></div></div>`;
+        const row = (chk, fn, col, lbl, cnt) => `<label class="flex items-center gap-2.5 py-2 px-1.5 rounded-lg hover:bg-slate-50/90 cursor-pointer text-xs text-slate-700 font-medium transition-colors"><input type="checkbox" ${chk ? 'checked' : ''} onchange="${fn}" style="accent-color:${col};" class="rounded cursor-pointer">${lbl}${cnt !== null ? `<span class="ml-auto text-[10px] font-mono text-slate-400">${cnt}</span>` : ''}</label>`;
+        const hdr = (t, m) => `<header class="flex items-center gap-1.5 px-1 pb-1 text-[10px]"><span class="text-[11px] font-bold text-slate-400 mr-auto">${t}</span><button type="button" onclick="LayerController.${m}(true)" class="text-slate-500 hover:text-slate-900 cursor-pointer">全開</button><span class="text-slate-300">/</span><button type="button" onclick="LayerController.${m}(false)" class="text-slate-400 hover:text-rose-600 cursor-pointer">全關</button></header>`;
         body.innerHTML = `
-          <div><div class="text-[11px] font-bold text-slate-400 px-1 pb-1">場地與標註</div><div class="divide-y divide-slate-100">
+          <section><div class="text-[11px] font-bold text-slate-400 px-1 pb-1">場地與標註</div><div class="divide-y divide-slate-100">
             ${row(AppState.canvas.showZones, 'LayerController.toggleZones()', '#475569', '<span class="material-icons icon-md text-slate-400">crop_free</span><span>場地區域框</span>', plan.zones.length)}
             ${row(AppState.canvas.showNotes, 'LayerController.toggleNotes()', '#d97706', '<span class="material-icons icon-md text-amber-500">sticky_note_2</span><span>討論便利貼</span>', plan.notes.length)}
             ${row(AppState.canvas.showCableLabels, 'LayerController.toggleCableLabels()', '#0f172a', '<span class="material-icons icon-md text-slate-400">label</span><span>連線沿線字（格式）</span>', null)}
-          </div></div>
-          <div>${hdr('連線訊號（字典）', 'setGroupCables')}<div class="divide-y divide-slate-100">
+          </div></section>
+          <section>${hdr('連線訊號（字典）', 'setGroupCables')}<div class="divide-y divide-slate-100">
             ${roots.map(rk => { const v = SignalRegistry.resolveVisual(rk, null); return row(AppState.canvas.visibleCableRoots.has(rk), `LayerController.toggleCableRoot('${escAttr(rk)}')`, v.color, `<span>${esc(v.rootLabel)}</span>`, cCnt[rk] || 0); }).join('')}
-          </div></div>
-          <div>${hdr('器材分類', 'setGroupCategories')}<div class="divide-y divide-slate-100">
+          </div></section>
+          <section>${hdr('器材分類', 'setGroupCategories')}<div class="divide-y divide-slate-100">
             ${cats.map(c => row(!AppState.canvas.hiddenEquipmentCategories.has(c), `LayerController.toggleCategory('${escAttr(c)}')`, Config.CATEGORY_COLORS[c] || '#64748b', `<span>${esc(c)}</span>`, kCnt[c] || 0)).join('')}
-          </div></div>`;
+          </div></section>`;
       }
     };
 
@@ -2571,18 +2576,16 @@
           const out = c.from === node.id, peer = PlanManager.getEntityLabel(plan, out ? c.to : c.from);
           const sym = c.isBi ? '↔' : (out ? '→' : '←'), dir = c.isBi ? '雙向' : (out ? '輸出至' : '來自');
           const v = SignalRegistry.resolveVisual(c.root, c.branch), warn = (c.compatStatus === 'warn' || String(c.note || '').includes('需轉接')) && c.note;
-          return `<div onclick="CanvasController.selectCable('${c.id}')" title="點擊檢視或編輯此連線" class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border border-slate-100 bg-white hover:bg-slate-50 cursor-pointer transition-colors">
-            <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden text-[11px]">
-              <span class="w-2 h-2 rounded-full shrink-0" style="background:${v.color}"></span>
-              <span class="text-[10px] font-medium text-slate-400 shrink-0">${dir}</span>
-              <span class="font-semibold text-slate-700 shrink-0">${sym} ${esc(peer)}</span>
-              ${v.branchLabel ? `<span class="text-[10px] text-slate-400 shrink-0">(${esc(v.branchLabel)})</span>` : ''}
-              ${warn ? `<span class="text-[10px] text-amber-600 font-semibold truncate" title="${escAttr(c.note)}">⚠ ${esc(c.note)}</span>` : ''}
-            </div>
-            ${!plan.isLocked ? `<button type="button" onclick="event.stopPropagation();InspectorController.deleteCable('${c.id}','${node.id}')" title="刪除此連線並釋放孔位" class="w-5 h-5 rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"><span class="material-icons icon-xs">close</span></button>` : ''}
+          return `<div onclick="CanvasController.selectCable('${c.id}')" title="點擊檢視或編輯此連線" class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border border-slate-100 bg-white hover:bg-slate-50 cursor-pointer transition-colors text-[11px]">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${v.color}"></span>
+            <span class="text-[10px] font-medium text-slate-400 shrink-0">${dir}</span>
+            <span class="font-semibold text-slate-700 shrink-0">${sym} ${esc(peer)}</span>
+            ${v.branchLabel ? `<span class="text-[10px] text-slate-400 shrink-0">(${esc(v.branchLabel)})</span>` : ''}
+            ${warn ? `<span class="text-[10px] text-amber-600 font-semibold truncate" title="${escAttr(c.note)}">⚠ ${esc(c.note)}</span>` : ''}
+            ${!plan.isLocked ? `<button type="button" onclick="event.stopPropagation();InspectorController.deleteCable('${c.id}','${node.id}')" title="刪除此連線並釋放孔位" class="ml-auto w-5 h-5 rounded text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center shrink-0 cursor-pointer transition-colors"><span class="material-icons icon-xs">close</span></button>` : ''}
           </div>`;
         }).join('');
-        return `<div id="inspectorNodeCablesSection" class="pt-3 border-t border-slate-100 space-y-1.5"><div class="flex items-center justify-between"><span class="font-semibold text-slate-600">此器材連線 (${linked.length})</span></div><div class="space-y-1">${listHtml}</div></div>`;
+        return `<section id="inspectorNodeCablesSection" class="pt-3 border-t border-slate-100 space-y-1.5"><div class="font-semibold text-slate-600">此器材連線 (${linked.length})</div><div class="space-y-1">${listHtml}</div></section>`;
       },
 
       open(type, id) {
@@ -2595,6 +2598,7 @@
           const n = plan.nodes.find(x => x.id === id); if (!n) return;
           if (DeviceSpecService.activeNodeId !== n.id) DeviceSpecService.resetEditorState(n.id);
           const custom = Boolean(n.isCustom || String(n.sourceKey || '').startsWith('custom_'));
+          const field = (lbl, val, extraCls = '') => `<div><div class="font-semibold text-slate-500 mb-1">${lbl}</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 ${extraCls}">${val}</div></div>`;
           title.textContent = custom ? '額外器材節點屬性' : '器材節點屬性';
           body.innerHTML = `
             <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
@@ -2605,14 +2609,14 @@
               </div>
             </div>
             <div class="space-y-2.5">
-              <div><div class="font-semibold text-slate-500 mb-1">畫布顯示代稱</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-800 font-medium break-words">${esc(n.alias || '—')}</div></div>
+              ${field('畫布顯示代稱', esc(n.alias || '—'), 'text-slate-800 font-medium break-words')}
               <div class="grid grid-cols-2 gap-2">
-                <div><div class="font-semibold text-slate-500 mb-1">原始位置</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700">${esc(n.location || '—')}</div></div>
-                <div><div class="font-semibold text-slate-500 mb-1">清冊狀態</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700">${esc(n.status || '正常')}</div></div>
+                ${field('原始位置', esc(n.location || '—'), 'text-slate-700')}
+                ${field('清冊狀態', esc(n.status || '正常'), 'text-slate-700')}
               </div>
-              ${n.model ? `<div><div class="font-semibold text-slate-500 mb-1">廠牌型號</div><div class="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 font-mono break-words">${esc(n.model)}</div></div>` : ''}
+              ${n.model ? field('廠牌型號', esc(n.model), 'text-slate-700 font-mono break-words') : ''}
               ${n.manualUrl ? `<a href="${escAttr(n.manualUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-indigo-600 hover:underline font-medium"><span class="material-icons icon-sm">menu_book</span>開啟原廠說明書 / 教學</a>` : ''}
-              <div><div class="font-semibold text-slate-500 mb-1">配置備註</div><div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 whitespace-pre-wrap break-words min-h-[44px]">${esc(n.note || '—')}</div></div>
+              ${field('配置備註', esc(n.note || '—'), 'py-2 text-slate-700 whitespace-pre-wrap break-words min-h-[44px]')}
             </div>
             ${this.renderNodeCablesSection(plan, n)}
             ${DeviceSpecService.renderInspectorSection(n)}
@@ -2630,19 +2634,19 @@
             <div><label class="block font-semibold text-slate-600 mb-1.5">訊號分類（根）</label><div class="grid grid-cols-2 gap-1.5">
               ${roots.map(([rk, r]) => { const act = c.root === rk; return `<button type="button" onclick="InspectorController.updateCableRoot('${c.id}','${escAttr(rk)}')" style="${act ? `background-color:${r.color};border-color:${r.color};` : `border-color:${r.color};`}" class="py-2 px-2 rounded-xl border text-xs font-semibold flex items-center justify-center transition-colors cursor-pointer ${act ? 'text-white shadow-xs' : 'bg-white text-slate-700 hover:bg-slate-50'}"><span>${esc(r.label)}</span></button>`; }).join('')}
             </div></div>
-            <div><label class="block font-semibold text-slate-600 mb-1.5">訊號格式（枝）</label>
+            <label class="block space-y-1.5"><span class="block font-semibold text-slate-600">訊號格式（枝）</span>
               <select onchange="InspectorController.updateCableBranch('${c.id}',this.value)" ${plan.isLocked ? 'disabled' : ''} class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:border-slate-500 cursor-pointer">
                 <option value="">通用（不指定格式）</option>${branches.map(([bk, b]) => `<option value="${escAttr(bk)}" ${c.branch === bk ? 'selected' : ''}>${esc(b.label)}</option>`).join('')}
               </select>
-            </div>
-            <div><label class="block font-semibold text-slate-600 mb-1">線材規格 / 備註</label><input type="text" value="${escAttr(c.note || '')}" placeholder="例如：XLR 15m / SDI" oninput="InspectorController.updateCableNote('${c.id}',this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500"></div>
+            </label>
+            <label class="block space-y-1"><span class="block font-semibold text-slate-600">線材規格 / 備註</span><input type="text" value="${escAttr(c.note || '')}" placeholder="例如：XLR 15m / SDI" oninput="InspectorController.updateCableNote('${c.id}',this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500"></label>
             <div class="pt-2 border-t border-slate-100"><button type="button" onclick="InspectorController.deleteCable('${c.id}')" class="btn-danger">刪除連線</button></div>`;
         } else if (type === 'zone') {
           DeviceSpecService.resetEditorState(null);
           const z = plan.zones.find(x => x.id === id); if (!z) return;
           title.textContent = '場地區域框屬性';
           body.innerHTML = `
-            <div><label class="block font-semibold text-slate-600 mb-1">區域名稱</label><input type="text" value="${escAttr(z.label)}" oninput="InspectorController.updateZoneLabel('${z.id}',this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500"></div>
+            <label class="block space-y-1"><span class="block font-semibold text-slate-600">區域名稱</span><input type="text" value="${escAttr(z.label)}" oninput="InspectorController.updateZoneLabel('${z.id}',this.value)" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500"></label>
             <button type="button" onclick="CanvasController.deleteZone('${z.id}')" class="btn-danger">刪除區域框</button>`;
         }
         panel.classList.remove('hidden');
