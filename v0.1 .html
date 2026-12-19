@@ -302,23 +302,21 @@
     </aside>
   </div>
 
-  <!-- 彈窗 1：匯出與團隊討論報告 -->
+<!-- 彈窗 1：匯出與團隊討論報告 -->
   <div id="shareModal" onclick="UIController.closeModal('shareModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-lg">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-        <div class="flex items-center gap-2">
-          <span class="material-icons text-slate-800">forum</span>
-          <h2 class="text-sm font-bold text-slate-900">方案清單與討論匯出</h2>
-        </div>
+      <header class="px-5 py-4 border-b border-slate-100 flex items-center gap-2 bg-slate-50/80">
+        <span class="material-icons text-slate-800">forum</span>
+        <h2 class="text-sm font-bold text-slate-900 mr-auto">方案清單與討論匯出</h2>
         <button type="button" onclick="UIController.closeModal('shareModal')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons">close</span>
         </button>
-      </div>
+      </header>
       <div class="p-5 space-y-4 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1.5">自動彙整之設備與訊號連線摘要（可直接複製貼到群組討論）</label>
+        <label class="block space-y-1.5">
+          <span class="block font-semibold text-slate-700">自動彙整之設備與訊號連線摘要（可直接複製貼到群組討論）</span>
           <textarea id="planSummaryText" rows="9" readonly class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-[11px] text-slate-700 leading-relaxed focus:outline-none"></textarea>
-        </div>
+        </label>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
           <button type="button" onclick="PlanManager.copySummaryToClipboard()" class="flex-1 py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-medium flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
             <span class="material-icons icon-base">content_copy</span><span>複製討論文字摘要</span>
@@ -341,29 +339,29 @@
   <!-- 彈窗 2：新增自訂規劃器材 -->
   <div id="customEquipmentModal" onclick="UIController.closeModal('customEquipmentModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-sm">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
+      <header class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
         <h2 class="text-sm font-bold text-slate-900">登錄額外規劃器材 (+1 份)</h2>
         <button type="button" onclick="UIController.closeModal('customEquipmentModal')" class="w-7 h-7 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons">close</span>
         </button>
-      </div>
+      </header>
       <div class="p-5 space-y-3 text-xs">
-        <div>
-          <label class="block font-medium text-slate-600 mb-1">器材顯示代稱 *</label>
+        <label class="block space-y-1">
+          <span class="block font-medium text-slate-600">器材顯示代稱 *</span>
           <input type="text" id="customAliasInput" placeholder="例如：主左線陣列喇叭 L / 導播機" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
-        </div>
+        </label>
         <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block font-medium text-slate-600 mb-1">系統分類</label>
+          <label class="block space-y-1">
+            <span class="block font-medium text-slate-600">系統分類</span>
             <select id="customCategoryInput" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none">
               <option value="音控">音控</option>
               <option value="媒體">媒體</option>
               <option value="攝錄">攝錄</option>
               <option value="固定設備">固定設備</option>
             </select>
-          </div>
-          <div>
-            <label class="block font-medium text-slate-600 mb-1">圖示樣式</label>
+          </label>
+          <label class="block space-y-1">
+            <span class="block font-medium text-slate-600">圖示樣式</span>
             <select id="customIconInput" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-none">
               <option value="speaker">喇叭 / 音響</option>
               <option value="tune">混音控台</option>
@@ -373,17 +371,15 @@
               <option value="tv">螢幕 / 顯示器</option>
               <option value="router">網路 / 訊號分配</option>
             </select>
-          </div>
+          </label>
         </div>
-        <div>
-          <label class="block font-medium text-slate-600 mb-1">廠牌型號 / 規格備註</label>
+        <label class="block space-y-1">
+          <span class="block font-medium text-slate-600">廠牌型號 / 規格備註</span>
           <input type="text" id="customModelInput" placeholder="例如：L-Acoustics Kara II / Dante" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
-        </div>
-        <div class="pt-2">
-          <button type="button" onclick="SidebarController.createCustomAndPlace()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold shadow-sm transition-colors cursor-pointer">
-            登錄並放置到畫布
-          </button>
-        </div>
+        </label>
+        <button type="button" onclick="SidebarController.createCustomAndPlace()" class="w-full mt-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold shadow-sm transition-colors cursor-pointer">
+          登錄並放置到畫布
+        </button>
       </div>
     </div>
   </div>
@@ -391,24 +387,22 @@
   <!-- 彈窗 3：儲存方案 -->
   <div id="savePlanModal" onclick="UIController.closeModal('savePlanModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-sm">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80">
-        <div class="flex items-center gap-2">
-          <span class="material-icons text-slate-800">save</span>
-          <h2 class="text-sm font-bold text-slate-900">儲存方案</h2>
-        </div>
+      <header class="px-5 py-3.5 border-b border-slate-100 flex items-center gap-2 bg-slate-50/80">
+        <span class="material-icons text-slate-800">save</span>
+        <h2 class="text-sm font-bold text-slate-900 mr-auto">儲存方案</h2>
         <button type="button" onclick="UIController.closeModal('savePlanModal')" class="w-7 h-7 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons">close</span>
         </button>
-      </div>
+      </header>
       <div class="p-5 space-y-3.5 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-600 mb-1">方案名稱 *</label>
+        <label class="block space-y-1">
+          <span class="block font-semibold text-slate-600">方案名稱 *</span>
           <input type="text" id="savePlanNameInput" placeholder="請輸入方案名稱（亦作為雲端檔名）" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
-        </div>
-        <div>
-          <label class="block font-medium text-slate-600 mb-1">提案人（選填）</label>
+        </label>
+        <label class="block space-y-1">
+          <span class="block font-medium text-slate-600">提案人（選填）</span>
           <input type="text" id="savePlanAuthorInput" placeholder="例如：阿明（FOH 音控）" class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-slate-500">
-        </div>
+        </label>
         <div class="grid grid-cols-2 gap-2 pt-2">
           <button type="button" id="savePlanCloudBtn" onclick="PlanManager.commitSaveModal('cloud')" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
             <span class="material-icons icon-base">cloud_upload</span><span id="savePlanCloudLabel">存入雲端</span>
@@ -424,56 +418,52 @@
   <!-- 彈窗 4：載入方案 -->
   <div id="cloudPlansModal" onclick="UIController.closeModal('cloudPlansModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-xl flex flex-col max-h-[85vh]">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/80 shrink-0">
-        <h2 class="text-sm font-bold text-slate-900 truncate">載入方案</h2>
-        <div class="flex items-center gap-1 shrink-0">
-          <button type="button" onclick="CloudService.fetchCloudPlans(true)" title="重新整理雲端清單" class="w-8 h-8 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
-            <span class="material-icons">refresh</span>
-          </button>
-          <button type="button" onclick="UIController.closeModal('cloudPlansModal')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
-            <span class="material-icons">close</span>
-          </button>
-        </div>
-      </div>
+      <header class="px-5 py-3.5 border-b border-slate-100 flex items-center gap-1 bg-slate-50/80 shrink-0">
+        <h2 class="text-sm font-bold text-slate-900 truncate mr-auto">載入方案</h2>
+        <button type="button" onclick="CloudService.fetchCloudPlans(true)" title="重新整理雲端清單" class="w-8 h-8 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons">refresh</span>
+        </button>
+        <button type="button" onclick="UIController.closeModal('cloudPlansModal')" class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer">
+          <span class="material-icons">close</span>
+        </button>
+      </header>
       <div class="px-4 py-3 border-b border-slate-100 shrink-0">
-        <div class="relative">
+        <label class="relative block">
           <span class="material-icons icon-base text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2">search</span>
           <input type="text" id="cloudSearchInput" oninput="CloudService.renderCloudList()" placeholder="搜尋雲端方案名稱或提案人..."
             class="w-full pl-8 pr-3 py-1.5 bg-slate-100/80 border border-slate-200/80 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-slate-400">
-        </div>
+        </label>
       </div>
       <div id="cloudPlansList" class="flex-1 overflow-y-auto p-4 space-y-2 text-xs"></div>
-      <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-2 shrink-0 text-xs">
+      <footer class="px-4 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center gap-2 shrink-0 text-xs">
         <button type="button" id="cloudDeleteHoldBtn"
           onpointerdown="CloudService.startHoldDelete(event)" onpointerup="CloudService.cancelHoldDelete()"
           onpointerleave="CloudService.cancelHoldDelete()" onpointercancel="CloudService.cancelHoldDelete()"
           disabled title="按住不放超過 3 秒以刪除勾選的雲端方案"
-          class="relative overflow-hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold flex items-center justify-center gap-1.5 transition-colors select-none touch-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+          class="mr-auto relative overflow-hidden px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold flex items-center justify-center gap-1.5 transition-colors select-none touch-none disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
           <span id="cloudDeleteHoldProgress" class="pointer-events-none absolute inset-y-0 left-0 w-0 bg-rose-600/25"></span>
           <span class="material-icons icon-md relative z-10">delete_outline</span>
           <span id="cloudDeleteHoldLabel" class="relative z-10 whitespace-nowrap">按住刪除</span>
         </button>
-        <div class="flex items-center gap-2">
-          <button type="button" id="cloudLoadSelectedBtn" onclick="CloudService.loadSelectedCloudPlans()" disabled
-            class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
-            <span class="material-icons icon-md">folder_open</span><span id="cloudLoadSelectedLabel">載入</span>
-          </button>
-          <label class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
-            <span class="material-icons icon-md text-slate-500">upload_file</span><span>匯入本機檔案</span>
-            <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
-          </label>
-        </div>
-      </div>
+        <button type="button" id="cloudLoadSelectedBtn" onclick="CloudService.loadSelectedCloudPlans()" disabled
+          class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold flex items-center justify-center gap-1.5 shadow-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-md">folder_open</span><span id="cloudLoadSelectedLabel">載入</span>
+        </button>
+        <label class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+          <span class="material-icons icon-md text-slate-500">upload_file</span><span>匯入本機檔案</span>
+          <input type="file" accept=".json" onchange="PlanManager.importJsonFile(event)" class="hidden">
+        </label>
+      </footer>
     </div>
   </div>
 
   <!-- 彈窗 5：雲端存檔版本衝突確認 -->
   <div id="cloudConflictModal" onclick="UIController.closeModal('cloudConflictModal')" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-md">
-      <div class="px-5 py-3.5 border-b border-amber-100 bg-amber-50/80 flex items-center gap-2">
+      <header class="px-5 py-3.5 border-b border-amber-100 bg-amber-50/80 flex items-center gap-2">
         <span class="material-icons text-amber-600">warning_amber</span>
         <h2 class="text-sm font-bold text-amber-900">偵測到雲端版本衝突</h2>
-      </div>
+      </header>
       <div class="p-5 space-y-4 text-xs text-slate-600">
         <p id="cloudConflictMessage" class="leading-relaxed">此方案在雲端已有較新的修訂版本或同名檔案，直接儲存將會覆蓋雲端內容。</p>
         <div class="flex flex-col sm:flex-row gap-2 pt-1">
