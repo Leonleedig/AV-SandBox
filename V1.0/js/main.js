@@ -1,0 +1,59 @@
+/* ============================================================================
+ * [6. BOOTSTRAP] EventBus 全站連動配線、快捷鍵、window 橋接與啟動初始化
+ * ============================================================================ */
+import './firebase.js';
+import { SignalRegistry, AppState, EventBus } from './core.js';
+import { DataService, SignalService, CloudService } from './services.js';
+import { PortEngine, DeviceSpecService, PlanManager } from './domain.js';
+import { CanvasController } from './canvas.js';
+import { SidebarController, LayerController, InspectorController, UIController } from './ui.js';
+
+// 階段一橋接：讓 HTML 內既有的 onclick / onchange / onpointerdown 照常運作
+Object.assign(window, {
+  DataService, SignalService, CloudService,
+  PortEngine, DeviceSpecService, PlanManager,
+  CanvasController,
+  SidebarController, LayerController, InspectorController, UIController
+});
+
+EventBus.on('signals:updated', () => {
+  AppState.syncVisibleRoots(SignalRegistry.getActiveRoots().map(([k]) => k));
+  CanvasController.initCableVisuals();
+  CanvasController.renderAll();
+  LayerController.render();
+  if (InspectorController.isOpen()) {
+    if (DeviceSpecService.activeNodeId) DeviceSpecService.refreshInspectorSection();
+    else if (AppState.canvas.selectedEntity?.type === 'cable') InspectorController.open('cable', AppState.canvas.selectedEntity.id);
+  }
+});
+
+EventBus.on('specs:updated', () => {
+  CanvasController.renderNodes();
+  CanvasController.renderRadialMenu();
+  if (InspectorController.isOpen() && DeviceSpecService.activeNodeId) DeviceSpecService.refreshInspectorSection();
+});
+
+document.addEventListener('click', () => UIController.closeAllDropdowns());
+document.addEventListener('keydown', e => {
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.key === 'Escape') {
+    if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
+    Object.assign(AppState.canvas, { radialMenuNodeId: null, radialHoverRoot: null });
+    CanvasController.setTool('select'); CanvasController.renderNodes(); CanvasController.renderRadialMenu(); UIController.closeAllDropdowns();
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
+    const s = AppState.canvas.selectedEntity; if (!s) return;
+    ({ node: id => CanvasController.returnNodeToCatalog(id), cable: id => InspectorController.deleteCable(id), zone: id => CanvasController.deleteZone(id), note: id => CanvasController.deleteNote(id) })[s.type]?.(s.id);
+  }
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  PlanManager.init();
+  CanvasController.init();
+  requestAnimationFrame(() => CanvasController.fitToContent());
+  DataService.init(false);
+  CloudService.initCustomEquipmentSync();
+  SignalService.initSync();
+  DeviceSpecService.initSync();
+  CloudService.checkUrlPlanParam();
+});
+```[cite: 1]
