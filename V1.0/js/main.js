@@ -34,15 +34,25 @@ EventBus.on('specs:updated', () => {
 });
 
 document.addEventListener('click', () => UIController.closeAllDropdowns());
+
 document.addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
   if (e.key === 'Escape') {
     if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
     Object.assign(AppState.canvas, { radialMenuNodeId: null, radialHoverRoot: null });
-    CanvasController.setTool('select'); CanvasController.renderNodes(); CanvasController.renderRadialMenu(); UIController.closeAllDropdowns();
+    CanvasController.setTool('select');
+    CanvasController.renderNodes();
+    CanvasController.renderRadialMenu();
+    UIController.closeAllDropdowns();
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
-    const s = AppState.canvas.selectedEntity; if (!s) return;
-    ({ node: id => CanvasController.returnNodeToCatalog(id), cable: id => InspectorController.deleteCable(id), zone: id => CanvasController.deleteZone(id), note: id => CanvasController.deleteNote(id) })[s.type]?.(s.id);
+    const s = AppState.canvas.selectedEntity;
+    if (!s) return;
+    ({
+      node: id => CanvasController.returnNodeToCatalog(id),
+      cable: id => InspectorController.deleteCable(id),
+      zone: id => CanvasController.deleteZone(id),
+      note: id => CanvasController.deleteNote(id)
+    })[s.type]?.(s.id);
   }
 });
 
@@ -56,4 +66,3 @@ window.addEventListener('DOMContentLoaded', () => {
   DeviceSpecService.initSync();
   CloudService.checkUrlPlanParam();
 });
-```[cite: 1]
