@@ -57,7 +57,7 @@ document.addEventListener('keydown', e => {
   }
 });
 
-window.addEventListener('DOMContentLoaded', () => {
+function bootstrap() {
   PlanManager.init();
   CanvasController.init();
   requestAnimationFrame(() => CanvasController.fitToContent());
@@ -66,4 +66,7 @@ window.addEventListener('DOMContentLoaded', () => {
   SignalService.initSync();
   DeviceSpecService.initSync();
   CloudService.checkUrlPlanParam();
-});
+}
+
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bootstrap);
+else bootstrap();
