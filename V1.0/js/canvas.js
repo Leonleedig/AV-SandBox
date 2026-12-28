@@ -198,6 +198,9 @@ export const CanvasController = {
     this.applyTransform();
   },
   setTool(tool) {
+    if (this.interaction.mode === 'drawZone' && tool !== 'zone') this.cancelZoneDraw();
+  AppState.canvas.activeTool = tool;
+  document.getElementById('canvasViewport')?.classList.toggle('cursor-crosshair', tool === 'zone');
     AppState.canvas.activeTool = tool;
     const base = 'w-full flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer';
     ['select', 'zone', 'note'].forEach(t => {
@@ -210,6 +213,28 @@ export const CanvasController = {
       banner.classList.toggle('hidden', !show); banner.classList.toggle('flex', show);
     }
   },
+  
+  updateZonePreview(x1, y1, x2, y2) {
+  const box = document.getElementById('zonePreviewBox');
+  const sizeLabel = document.getElementById('zonePreviewSize');
+  if (!box) return;
+  const x = Math.min(x1, x2), y = Math.min(y1, y2);
+  const w = Math.abs(x2 - x1), h = Math.abs(y2 - y1);
+  box.style.left = `${x}px`;
+  box.style.top = `${y}px`;
+  box.style.width = `${w}px`;
+  box.style.height = `${h}px`;
+  box.classList.remove('hidden');
+  if (sizeLabel) sizeLabel.textContent = `${Math.round(w)} × ${Math.round(h)}`;
+},
+
+cancelZoneDraw() {
+  if (this.interaction.mode === 'drawZone') {
+    this.interaction.mode = null;
+    this.interaction.moved = false;
+  }
+  document.getElementById('zonePreviewBox')?.classList.add('hidden');
+},
 
   handleCatalogDragStart(e, key) { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'copyMove'; },
   placeFromCatalogCenter(key) {
@@ -265,6 +290,7 @@ export const CanvasController = {
         const nt = plan.notes.find(x => x.id === targetId); if (nt) Object.assign(nt, { x: origX, y: origY });
         this.renderNotes();
       } else if (mode === 'connectCable') this.cancelCableConnect();
+      } else if (mode === 'drawZone') { this.cancelZoneDraw();
     }
     const [p0, p1] = [...this.touchPointers.values()];
     this.pinchStartDist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
@@ -276,6 +302,22 @@ export const CanvasController = {
   handleViewportPointerDown(e) {
     if (this.touchPointers.size >= 2) return;
     if (this.interaction.mode === 'connectCable') return this.cancelCableConnect();
+    
+    const plan = PlanManager.getCurrentPlan();
+  if (AppState.canvas.activeTool === 'zone' && plan && !plan.isLocked) {
+    if (e.target.closest?.('[data-node-id], [data-note-id], #radialMenuLayer > *')) return;
+    const pt = this.screenToWorld(e.clientX, e.clientY);
+    Object.assign(this.interaction, {
+      mode: 'drawZone', targetId: null,
+      startX: e.clientX, startY: e.clientY,
+      origX: Math.round(pt.x), origY: Math.round(pt.y),
+      origW: Math.round(pt.x), origH: Math.round(pt.y),
+      moved: false
+    });
+    this.updateZonePreview(pt.x, pt.y, pt.x, pt.y);
+    return;
+    
+  }
     if (e.target.id !== 'canvasViewport' && e.target.id !== 'canvasWorld') return;
     const plan = PlanManager.getCurrentPlan(), tool = AppState.canvas.activeTool;
     if ((tool === 'zone' || tool === 'note') && plan && !plan.isLocked) {
@@ -392,6 +434,7 @@ export const CanvasController = {
     Object.assign(this.interaction, { mode: 'dragWaypoint', targetId: cableId, waypointIndex: idx, startX: e.clientX, startY: e.clientY, origX: wp.x, origY: wp.y, moved: false, lastTapWpKey: key, lastTapWpTime: now });
   },
   startZoneDrag(e, zoneId, isResize = false) {
+    if (AppState.canvas.activeTool === 'zone') return;
     if (this.touchPointers.size >= 2 || e.target.tagName === 'INPUT') return;
     e.stopPropagation();
     if (document.activeElement?.matches?.('[data-zone-label-input]')) document.activeElement.blur();
@@ -464,11 +507,39 @@ export const CanvasController = {
     } else if (mode === 'dragWaypoint') {
       const c = plan.cables.find(x => x.id === targetId), wp = c?.waypoints?.[this.interaction.waypointIndex];
       if (wp) { wp.x = Math.round(origX + dx); wp.y = Math.round(origY + dy); this.updateSingleCableDom(c.id); }
+    } else if (mode === 'drawZone') {
+  document.getElementById('zonePreviewBox')?.classList.add('hidden');
+  const plan = PlanManager.getCurrentPlan();
+  if (plan && !plan.isLocked && moved) {
+    const x1 = this.interaction.origX, y1 = this.interaction.origY;
+    const x2 = this.interaction.origW, y2 = this.interaction.origH;
+    const zone = {
+      id: Utils.uid('zone'),
+      label: '場地區域（按我編輯）',
+      x: Math.round(Math.min(x1, x2)),
+      y: Math.round(Math.min(y1, y2)),
+      w: Math.round(Math.max(120, Math.abs(x2 - x1))),
+      h: Math.round(Math.max(90, Math.abs(y2 - y1)))
+    };
+    AppState.canvas.showZones = true;
+    plan.zones.push(zone);
+    AppState.canvas.selectedEntity = { type: 'zone', id: zone.id };
+    this.setTool('select');
+    PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+  }
+}  
     } else if (mode === 'dragZone' || mode === 'resizeZone') {
       const z = plan.zones.find(x => x.id === targetId), el = z && document.querySelector(`[data-zone-id="${z.id}"]`);
       if (!z) return;
       if (mode === 'dragZone') { z.x = Math.round(origX + dx); z.y = Math.round(origY + dy); if (el) { el.style.left = `${z.x}px`; el.style.top = `${z.y}px`; } }
       else { z.w = Math.max(120, Math.round(origW + dx)); z.h = Math.max(90, Math.round(origH + dy)); if (el) { el.style.width = `${z.w}px`; el.style.height = `${z.h}px`; } }
+    } else if (mode === 'drawZone') {
+      if (plan.isLocked) return;
+      const pt = this.screenToWorld(e.clientX, e.clientY);
+      this.interaction.origW = Math.round(pt.x);
+      this.interaction.origH = Math.round(pt.y);
+      if (Math.hypot(pt.x - origX, pt.y - origY) > 16) this.interaction.moved = true;
+      this.updateZonePreview(origX, origY, pt.x, pt.y);
     } else if (mode === 'dragNote') {
       const nt = plan.notes.find(x => x.id === targetId);
       if (nt) {
