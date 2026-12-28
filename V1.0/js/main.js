@@ -40,7 +40,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
     if (CanvasController.interaction.mode === 'drawZone') CanvasController.cancelZoneDraw();
-    if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
     Object.assign(AppState.canvas, { radialMenuNodeId: null, radialHoverRoot: null });
     CanvasController.setTool('select');
     CanvasController.renderNodes();
