@@ -98,7 +98,11 @@
 
       <!-- 畫布世界座標容器 -->
       <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left pointer-events-none" style="width: 3200px; height: 2200px;">
-        <div id="zonesLayer" class="absolute inset-0 pointer-events-none"></div>
+<div id="zonesLayer" class="absolute inset-0 pointer-events-none"></div>
+<!-- 拖曳拉框即時虛線預覽框 -->
+<div id="zonePreviewBox" class="hidden pointer-events-none absolute rounded-2xl border-2 border-dashed border-indigo-500 bg-indigo-500/10 z-20 flex items-end justify-end p-2">
+  <span id="zonePreviewSize" class="text-[10px] font-mono font-semibold text-indigo-700 bg-white/90 px-1.5 py-0.5 rounded-md shadow-sm">0 × 0</span>
+</div>
         <svg id="cablesSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
           <defs id="cablesDefs"></defs>
           <g id="cablesGroup"></g>
@@ -215,7 +219,7 @@
             <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5"><span class="material-icons">crop_free</span></div>
             <div class="min-w-0">
               <div class="text-xs font-bold">場地區域框</div>
-              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後再點擊畫布，建立主舞台、觀眾席或音控室分區</div>
+              <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">點選後在畫布按住拖曳，自由拉出分區</div>
             </div>
           </button>
           <button type="button" id="toolBtn_note" onclick="CanvasController.setTool('note')"
