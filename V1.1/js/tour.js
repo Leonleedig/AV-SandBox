@@ -1,10 +1,36 @@
 /* ============================================================================
- * [TOUR] 五章十二節導引引擎（聚光燈遮罩、極簡氣泡卡、面板狀態偵測與集中腳本）
+ * [TOUR] 五章導引引擎（聚光燈遮罩、極簡氣泡卡、面板狀態偵測與集中腳本）
  * ============================================================================ */
 import { $, esc, AppState } from './core.js';
 import { PlanManager } from './domain.js';
 import { SidebarController, InspectorController, UIController } from './ui.js';
 import { WelcomeController } from './welcome.js';
+
+const createSidebarToggleSection = (id, closeInspector = false) => ({
+  id,
+  label: '隱藏／叫出工具面板',
+  steps: [
+    {
+      target: '#sidebarToggleBtn',
+      title: '隱藏／叫出工具面板',
+      body: '按此隱藏工具面板，方便無擾全覽方案',
+      beforeShow: () => {
+        WelcomeController.close();
+        if (closeInspector) InspectorController.close();
+        UIController.toggleSidebar(true);
+      }
+    },
+    {
+      target: '#sidebarToggleBtn',
+      title: '隱藏／叫出工具面板',
+      body: '按此叫出工具面板',
+      beforeShow: () => {
+        WelcomeController.close();
+        UIController.toggleSidebar(false);
+      }
+    }
+  ]
+});
 
 export const TourController = {
   isRunning: false,
@@ -13,7 +39,7 @@ export const TourController = {
   stepIndex: 0,
   domReady: false,
 
-  // 五章十二節集中定義（後續可直接在此擴充每節細部步驟，不動其他檔案）
+  // 各章節集中定義（後續可直接在此擴充每節細部步驟，不動其他檔案）
   CHAPTERS: {
     ch1: {
       id: 'ch1',
@@ -42,8 +68,9 @@ export const TourController = {
       id: 'ch2',
       code: 'ch2',
       title: '右側面板',
-      desc: '器材庫／繪製工具／圖層',
+      desc: '面板開合／器材庫／繪製工具／圖層',
       sections: [
+        createSidebarToggleSection('ch2.toggle', true),
         {
           id: 'ch2.catalog',
           label: '器材庫',
@@ -102,8 +129,9 @@ export const TourController = {
       id: 'ch3',
       code: 'ch3',
       title: '屬性面板',
-      desc: '器材節點／訊號連線',
+      desc: '面板開合／器材節點／訊號連線',
       sections: [
+        createSidebarToggleSection('ch3.toggle', false),
         {
           id: 'ch3.node',
           label: '器材節點',
@@ -114,6 +142,7 @@ export const TourController = {
               body: '雙擊畫布上的任一器材節點即可開啟。頂部常駐器材代稱與「撤回」鈕，下方分為「資料與狀態」與「接端連線」雙分頁，可檢視連線並設定同機種接端規格。',
               beforeShow: () => {
                 WelcomeController.close();
+                UIController.toggleSidebar(true);
                 if (!InspectorController.isOpen() || !InspectorController.activeNodeId) {
                   const firstNode = PlanManager.getCurrentPlan()?.nodes?.[0];
                   if (firstNode) InspectorController.open('node', firstNode.id);
@@ -132,6 +161,7 @@ export const TourController = {
               body: '點擊畫布上的任一條訊號線即可開啟，可即時切換訊號分類（根）、格式（枝）、填寫線材備註或刪除連線。',
               beforeShow: () => {
                 WelcomeController.close();
+                UIController.toggleSidebar(true);
                 if (!(InspectorController.isOpen() && AppState.canvas.selectedEntity?.type === 'cable')) {
                   const firstCable = PlanManager.getCurrentPlan()?.cables?.[0];
                   if (firstCable) InspectorController.open('cable', firstCable.id);
@@ -305,7 +335,7 @@ export const TourController = {
           <div class="text-[10px] text-slate-500 mt-0.5">${esc(this.CHAPTERS.ch4.desc)}</div>
         </div>
       </button>
-      <button type="button" onclick="TourController.start('${panelCh.id}','${panelSec.id}')"
+      <button type="button" onclick="TourController.start('${panelCh.id}')"
         class="w-full px-3.5 py-2.5 text-left hover:bg-amber-50/80 flex items-start gap-2.5 transition-colors cursor-pointer">
         <span class="material-icons icon-md text-amber-500 mt-0.5 shrink-0">dashboard_customize</span>
         <div class="min-w-0">
