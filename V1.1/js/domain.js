@@ -6,6 +6,7 @@ import { $, esc, escAttr, Utils, EventBus, Config, SignalRegistry, AppState } fr
 import { SignalService, CloudService } from './services.js';
 import { CanvasController } from './canvas.js';
 import { SidebarController, LayerController, InspectorController, UIController } from './ui.js';
+import { HistoryManager } from './history.js';
 
 export const PortEngine = {
   getNodePortStates(node, cables = []) {
@@ -334,6 +335,7 @@ export const PlanManager = {
     }
     this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: false });
     this.setAutoSaveIndicator(this.getCurrentPlan()?.cloudId ? '雲端已自動儲存' : '本機已自動儲存', false);
+    HistoryManager.syncButtons();
   },
   normalizePlan(raw) {
     const s = raw && typeof raw === 'object' ? raw : {};
@@ -410,6 +412,8 @@ export const PlanManager = {
   },
   switchPlan(planId, { fitView = true, resetLayers = false } = {}) {
     if (!AppState.plans.some(p => p.id === planId)) return;
+    HistoryManager.cancelDrag();
+    HistoryManager.resetTyping();
     AppState.currentPlanId = planId;
     Object.assign(AppState.canvas, { selectedEntity: null, radialMenuNodeId: null, radialHoverRoot: null });
     if (resetLayers) {
@@ -419,6 +423,7 @@ export const PlanManager = {
     } else AppState.syncVisibleRoots((this.getCurrentPlan()?.cables || []).map(c => c.root));
     InspectorController.close(); UIController.closeAllDropdowns();
     this.refreshWorkspace({ tabs: true, canvas: true, sidebar: true, layers: true, save: true, skipCloud: true });
+    HistoryManager.syncButtons();
     if (fitView) requestAnimationFrame(() => CanvasController.fitToContent());
   },
   closePlanTab(planId, event) {
@@ -427,6 +432,7 @@ export const PlanManager = {
     const idx = AppState.plans.findIndex(p => p.id === planId);
     if (idx === -1) return;
     const [removed] = AppState.plans.splice(idx, 1);
+    HistoryManager.clearPlan(planId);
     if (AppState.currentPlanId === planId) this.switchPlan(AppState.plans[Math.max(0, idx - 1)].id);
     else this.refreshWorkspace({ tabs: true, canvas: false, sidebar: false, layers: false, save: true, skipCloud: true });
     UIController.showToast(`已關閉分頁：${removed.name}`);
@@ -436,6 +442,9 @@ export const PlanManager = {
     const plan = this.getCurrentPlan();
     if (!plan) return;
     if (plan.isLocked) return UIController.showToast('此方案已鎖定定案，無法清空');
+    if (plan.nodes.length || plan.cables.length || plan.zones.length || plan.notes.length) {
+      HistoryManager.record(plan);
+    }
     plan.nodes = []; plan.cables = []; plan.zones = []; plan.notes = [];
     Object.assign(AppState.canvas, { selectedEntity: null, radialMenuNodeId: null, radialHoverRoot: null });
     InspectorController.close();
