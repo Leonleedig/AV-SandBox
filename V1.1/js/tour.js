@@ -1,5 +1,5 @@
 /* ============================================================================
- * [TOUR] 五章十二節導引引擎（聚光燈遮罩、自適應氣泡卡、面板狀態偵測與集中腳本）
+ * [TOUR] 五章十二節導引引擎（聚光燈遮罩、極簡氣泡卡、面板狀態偵測與集中腳本）
  * ============================================================================ */
 import { $, esc, AppState } from './core.js';
 import { PlanManager } from './domain.js';
@@ -244,38 +244,27 @@ export const TourController = {
     if (this.domReady && $('tourOverlay')) return;
     const wrap = document.createElement('div');
     wrap.id = 'tourOverlay';
-    wrap.className = 'hidden fixed inset-0 z-[70] pointer-events-auto';
+    wrap.style.zIndex = '90';
+    wrap.className = 'hidden fixed inset-0 pointer-events-auto';
     wrap.innerHTML = `
-      <div id="tourBackdropFallback" class="hidden fixed inset-0 bg-slate-900/60"></div>
-      <div id="tourSpotlight" class="tour-spotlight hidden"></div>
-      <div id="tourPopover" class="tour-popover fixed w-80 max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-amber-200/90 shadow-2xl overflow-hidden text-xs">
-        <div class="px-4 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 text-white flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="material-icons icon-base shrink-0">school</span>
-            <span id="tourBadgeText" class="font-bold truncate">操作導引</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="tourStepCounter" class="text-[10px] font-mono bg-black/20 px-1.5 py-0.5 rounded-md">1/1</span>
-            <button type="button" onclick="TourController.stop()" title="結束導引 (Esc)"
-              class="w-6 h-6 rounded-lg hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer">
-              <span class="material-icons icon-sm">close</span>
-            </button>
-          </div>
+      <div id="tourBackdropFallback" style="z-index:90;" class="hidden fixed inset-0 bg-slate-900/60"></div>
+      <div id="tourSpotlight" style="z-index:91;" class="tour-spotlight hidden"></div>
+      <div id="tourPopover" style="z-index:92;" class="tour-popover fixed w-80 max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-orange-200/90 shadow-2xl overflow-hidden text-xs">
+        <div class="px-4 py-2.5 bg-orange-600 text-white flex items-center justify-between gap-2">
+          <h3 id="tourStepTitle" class="text-sm font-bold text-white truncate"></h3>
+          <button type="button" onclick="TourController.stop()" title="結束導引 (Esc)"
+            class="w-6 h-6 rounded-lg hover:bg-white/20 flex items-center justify-center shrink-0 transition-colors cursor-pointer">
+            <span class="material-icons icon-sm">close</span>
+          </button>
         </div>
-        <div id="tourSectionPills" class="hidden px-4 pt-2.5 flex items-center gap-1 flex-wrap"></div>
-        <div class="px-4 py-3 space-y-1.5">
-          <h3 id="tourStepTitle" class="text-sm font-bold text-slate-900"></h3>
+        <div class="px-4 py-3.5 space-y-3 bg-white">
           <p id="tourStepBody" class="text-xs text-slate-600 leading-relaxed"></p>
-        </div>
-        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
-          <button type="button" id="tourPrevBtn" onclick="TourController.prev()"
-            class="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 font-semibold transition-colors disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer">
-            上一步
-          </button>
-          <button type="button" id="tourNextBtn" onclick="TourController.next()"
-            class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold transition-colors cursor-pointer">
-            下一步
-          </button>
+          <div class="flex items-center justify-between pt-1">
+            <button type="button" id="tourPrevBtn" onclick="TourController.prev()"
+              class="text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer">上一步</button>
+            <button type="button" id="tourNextBtn" onclick="TourController.next()"
+              class="text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors cursor-pointer">下一步</button>
+          </div>
         </div>
       </div>`;
     document.body.appendChild(wrap);
@@ -388,14 +377,6 @@ export const TourController = {
     this.renderStep();
   },
 
-  jumpToSection(secId) {
-    const idx = this.steps.findIndex(s => s.sectionId === secId);
-    if (idx >= 0) {
-      this.stepIndex = idx;
-      this.renderStep();
-    }
-  },
-
   renderStep() {
     const step = this.steps[this.stepIndex];
     if (!step) return this.stop();
@@ -404,29 +385,12 @@ export const TourController = {
       try { step.beforeShow(); } catch (err) { console.warn('[TourController.beforeShow]', err); }
     }
 
-    $('tourBadgeText').textContent = `${step.chapterCode} · ${step.chapterTitle} — ${step.sectionLabel}`;
-    $('tourStepCounter').textContent = `${this.stepIndex + 1} / ${this.steps.length}`;
     $('tourStepTitle').textContent = step.title;
     $('tourStepBody').textContent = step.body;
 
     const prevBtn = $('tourPrevBtn'), nextBtn = $('tourNextBtn');
     if (prevBtn) prevBtn.disabled = this.stepIndex === 0;
     if (nextBtn) nextBtn.textContent = this.stepIndex === this.steps.length - 1 ? '完成' : '下一步';
-
-    const ch = this.CHAPTERS[this.currentChapterId];
-    const pills = $('tourSectionPills');
-    if (pills && ch) {
-      if (ch.sections.length > 1) {
-        pills.classList.remove('hidden');
-        pills.innerHTML = ch.sections.map(sec => `
-          <button type="button" onclick="TourController.jumpToSection('${sec.id}')"
-            class="px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer ${sec.id === step.sectionId ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">${esc(sec.label)}</button>
-        `).join('');
-      } else {
-        pills.classList.add('hidden');
-        pills.innerHTML = '';
-      }
-    }
 
     requestAnimationFrame(() => this.positionCurrentStep());
   },
@@ -455,7 +419,7 @@ export const TourController = {
       const sh = Math.min(vh - st - 4, rect.height + pad * 2);
       Object.assign(spot.style, { left: `${sl}px`, top: `${st}px`, width: `${sw}px`, height: `${sh}px` });
 
-      const pw = pop.offsetWidth || 320, ph = pop.offsetHeight || 180, gap = 14;
+      const pw = pop.offsetWidth || 320, ph = pop.offsetHeight || 160, gap = 14;
       let left = sl + sw / 2 - pw / 2;
       let top = st + sh + gap;
 
