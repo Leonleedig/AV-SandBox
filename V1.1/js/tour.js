@@ -1,5 +1,5 @@
 /* ============================================================================
- * [TOUR] 五章十二節導引引擎（聚光燈遮罩、自適應氣泡卡、情境偵測與集中腳本）
+ * [TOUR] 五章十二節導引引擎（聚光燈遮罩、自適應氣泡卡、面板狀態偵測與集中腳本）
  * ============================================================================ */
 import { $, esc, AppState } from './core.js';
 import { PlanManager } from './domain.js';
@@ -11,7 +11,6 @@ export const TourController = {
   currentChapterId: null,
   steps: [],
   stepIndex: 0,
-  lastFocusZone: 'workspace', // 'workspace' | 'header'
   domReady: false,
 
   // 五章十二節集中定義（後續可直接在此擴充每節細部步驟，不動其他檔案）
@@ -29,7 +28,7 @@ export const TourController = {
             {
               target: '#welcomeModal .modal-card',
               title: '歡迎頁與版本更新日誌',
-              body: '每次版本更新時會自動浮現，可在此快速切換「使用教學」與「更新日誌」分頁；勾選左下角即可於本版本不再自動顯示。',
+              body: '每次版本更新時會自動浮現，可在此快速切換「教學圖卡」與「更新日誌」分頁；勾選左下角即可於本版本不再自動顯示。',
               beforeShow: () => {
                 if (!WelcomeController.isOpen()) WelcomeController.open('guide');
               }
@@ -236,13 +235,6 @@ export const TourController = {
   },
 
   init() {
-    // 追蹤最後互動區，協助判斷 ch[2~4] 變數是否落在標題列 (ch4)
-    document.addEventListener('pointerdown', e => {
-      if (e.target.closest?.('#headerTourDropdownWrapper, #tourOverlay')) return;
-      if (e.target.closest?.('header')) this.lastFocusZone = 'header';
-      else if (e.target.closest?.('#equipmentSidebar, #canvasViewport')) this.lastFocusZone = 'workspace';
-    }, true);
-
     window.addEventListener('resize', () => {
       if (this.isRunning) this.positionCurrentStep();
     });
@@ -260,7 +252,7 @@ export const TourController = {
         <div class="px-4 py-2.5 bg-gradient-to-r from-amber-400 to-orange-500 text-white flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5 min-w-0">
             <span class="material-icons icon-base shrink-0">school</span>
-            <span id="tourBadgeText" class="font-bold truncate">導引教學</span>
+            <span id="tourBadgeText" class="font-bold truncate">操作導引</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span id="tourStepCounter" class="text-[10px] font-mono bg-black/20 px-1.5 py-0.5 rounded-md">1/1</span>
@@ -290,24 +282,18 @@ export const TourController = {
     this.domReady = true;
   },
 
-  // 動態偵測用戶所在位置對應的 ch[2~4] 變數章節與小節
-  detectContext() {
+  // 依用戶目前面板狀態判定變數章：屬性面板開啟為 ch3，其餘為 ch2
+  detectPanelContext() {
     if (InspectorController.isOpen()) {
       const secId = AppState.canvas.selectedEntity?.type === 'cable' ? 'ch3.cable' : 'ch3.node';
       return { chapterId: 'ch3', sectionId: secId };
     }
-    const brandOpen = !$('mainBrandMenu')?.classList.contains('hidden');
-    const switcherOpen = !$('planSwitcherMenu')?.classList.contains('hidden');
-    if (brandOpen) return { chapterId: 'ch4', sectionId: 'ch4.brand' };
-    if (switcherOpen) return { chapterId: 'ch4', sectionId: 'ch4.tabs' };
-    if (this.lastFocusZone === 'header') return { chapterId: 'ch4', sectionId: 'ch4.brand' };
-
     const tab = AppState.sidebarTab || 'catalog';
     const tabSec = { catalog: 'ch2.catalog', tools: 'ch2.tools', layers: 'ch2.layers' }[tab] || 'ch2.catalog';
     return { chapterId: 'ch2', sectionId: tabSec };
   },
 
-  // 觸發入口 1：標題列復原鈕左側（ch[2~4] 變數 ＋ ch5 ＋ ch1）
+  // 主畫面標題列「操作導引」選單：固定三項（讀寫方案與輸出 ch4／面板與工具 ch2|ch3／檢視縮放與移動 ch5）
   toggleHeaderMenu(event) {
     event?.stopPropagation();
     const menu = $('headerTourMenu');
@@ -316,67 +302,35 @@ export const TourController = {
     UIController.closeAllDropdowns();
     if (!wasHidden) return;
 
-    const ctx = this.detectContext();
-    const dynCh = this.CHAPTERS[ctx.chapterId];
-    const dynSec = dynCh.sections.find(s => s.id === ctx.sectionId) || dynCh.sections[0];
-    const ch5 = this.CHAPTERS.ch5;
-    const ch1 = this.CHAPTERS.ch1;
+    const ctx = this.detectPanelContext();
+    const panelCh = this.CHAPTERS[ctx.chapterId];
+    const panelSec = panelCh.sections.find(s => s.id === ctx.sectionId) || panelCh.sections[0];
 
     menu.innerHTML = `
-      <div class="px-3 py-1.5 text-[10px] font-bold text-amber-600 uppercase tracking-wider flex items-center gap-1">
-        <span class="material-icons icon-xs">my_location</span><span>目前位置導引（${esc(dynCh.code)}）</span>
-      </div>
-      <button type="button" onclick="TourController.start('${dynCh.id}','${dynSec.id}')"
-        class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-start gap-2 transition-colors cursor-pointer">
-        <span class="material-icons icon-md text-amber-500 mt-0.5 shrink-0">play_circle</span>
+      <div class="px-3.5 py-1.5 text-[10px] font-bold text-amber-600 tracking-wider">選擇操作導引</div>
+      <button type="button" onclick="TourController.start('ch4')"
+        class="w-full px-3.5 py-2.5 text-left hover:bg-amber-50/80 flex items-start gap-2.5 transition-colors cursor-pointer">
+        <span class="material-icons icon-md text-amber-500 mt-0.5 shrink-0">folder_open</span>
         <div class="min-w-0">
-          <div class="font-bold text-slate-900">${esc(dynCh.title)}：${esc(dynSec.label)}</div>
-          <div class="text-[10px] text-slate-500 mt-0.5">${esc(dynCh.desc)}</div>
+          <div class="font-bold text-slate-900">讀寫方案與輸出</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${esc(this.CHAPTERS.ch4.desc)}</div>
         </div>
       </button>
-      <div class="px-3 pb-2 flex items-center gap-1 flex-wrap">
-        ${dynCh.sections.map(s => `
-          <button type="button" onclick="TourController.start('${dynCh.id}','${s.id}')"
-            class="px-2 py-0.5 rounded-md text-[10px] font-medium border transition-colors cursor-pointer ${s.id === dynSec.id ? 'bg-amber-100 border-amber-300 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'}">${esc(s.label)}</button>
-        `).join('')}
-      </div>
-      <div class="my-1 border-t border-slate-100"></div>
-      <button type="button" onclick="TourController.start('ch5')"
-        class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-slate-700 transition-colors cursor-pointer">
-        <span class="flex items-center gap-2 font-medium"><span class="material-icons icon-md text-slate-400">visibility</span>${esc(ch5.code)} · ${esc(ch5.title)}</span>
-        <span class="text-[10px] text-slate-400">${esc(ch5.desc)}</span>
-      </button>
-      <button type="button" onclick="TourController.start('ch1')"
-        class="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between gap-2 text-slate-700 transition-colors cursor-pointer">
-        <span class="flex items-center gap-2 font-medium"><span class="material-icons icon-md text-slate-400">menu_book</span>${esc(ch1.code)} · ${esc(ch1.title)}</span>
-        <span class="text-[10px] text-slate-400">教學與日誌</span>
-      </button>`;
-
-    menu.classList.remove('hidden');
-  },
-
-  // 觸發入口 2：歡迎頁內（ch1 ＋ ch5）
-  toggleWelcomeMenu(event) {
-    event?.stopPropagation();
-    const menu = $('welcomeTourMenu');
-    if (!menu) return;
-    const wasHidden = menu.classList.contains('hidden');
-    UIController.closeAllDropdowns();
-    if (!wasHidden) return;
-
-    const ch1 = this.CHAPTERS.ch1;
-    const ch5 = this.CHAPTERS.ch5;
-    menu.innerHTML = `
-      <div class="px-3 py-1.5 text-[10px] font-bold text-amber-600 tracking-wider">選擇導引章節</div>
-      <button type="button" onclick="TourController.start('ch1')"
-        class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 text-slate-800 transition-colors cursor-pointer">
-        <span class="flex items-center gap-2 font-semibold"><span class="material-icons icon-md text-amber-500">waving_hand</span>${esc(ch1.code)} · ${esc(ch1.title)}</span>
-        <span class="text-[10px] text-slate-400">教學與日誌</span>
+      <button type="button" onclick="TourController.start('${panelCh.id}','${panelSec.id}')"
+        class="w-full px-3.5 py-2.5 text-left hover:bg-amber-50/80 flex items-start gap-2.5 transition-colors cursor-pointer">
+        <span class="material-icons icon-md text-amber-500 mt-0.5 shrink-0">dashboard_customize</span>
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900">面板與工具</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">目前：${esc(panelCh.title)} · ${esc(panelSec.label)}</div>
+        </div>
       </button>
       <button type="button" onclick="TourController.start('ch5')"
-        class="w-full px-3 py-2 text-left hover:bg-amber-50 flex items-center justify-between gap-2 text-slate-800 transition-colors cursor-pointer">
-        <span class="flex items-center gap-2 font-semibold"><span class="material-icons icon-md text-amber-500">visibility</span>${esc(ch5.code)} · ${esc(ch5.title)}</span>
-        <span class="text-[10px] text-slate-400">${esc(ch5.desc)}</span>
+        class="w-full px-3.5 py-2.5 text-left hover:bg-amber-50/80 flex items-start gap-2.5 transition-colors cursor-pointer">
+        <span class="material-icons icon-md text-amber-500 mt-0.5 shrink-0">visibility</span>
+        <div class="min-w-0">
+          <div class="font-bold text-slate-900">檢視縮放與移動</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">${esc(this.CHAPTERS.ch5.desc)}</div>
+        </div>
       </button>`;
 
     menu.classList.remove('hidden');
@@ -505,7 +459,6 @@ export const TourController = {
       let left = sl + sw / 2 - pw / 2;
       let top = st + sh + gap;
 
-      // 依空間自動選擇下 → 上 → 左 → 右，避免遮住目標或超出螢幕
       if (top + ph > vh - 12) {
         if (st - ph - gap >= 12) top = st - ph - gap;
         else if (sl - pw - gap >= 12) { left = sl - pw - gap; top = st + sh / 2 - ph / 2; }
@@ -516,7 +469,6 @@ export const TourController = {
       top = Math.max(12, Math.min(vh - ph - 12, top));
       Object.assign(pop.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, transform: 'none' });
     } else {
-      // 目標在目前視窗不可見（例如窄螢幕隱藏圖例）時，退回置中卡片
       spot.classList.add('hidden');
       fallback?.classList.remove('hidden');
       Object.assign(pop.style, { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' });
