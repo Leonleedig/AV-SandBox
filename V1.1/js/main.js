@@ -7,12 +7,13 @@ import { DataService, SignalService, CloudService } from './services.js';
 import { PortEngine, DeviceSpecService, PlanManager } from './domain.js';
 import { CanvasController } from './canvas.js';
 import { SidebarController, LayerController, InspectorController, UIController } from './ui.js';
+import { HistoryManager } from './history.js';
 
 // 階段一橋接：讓 HTML 內既有的 onclick / onchange / onpointerdown 照常運作
 Object.assign(window, {
   DataService, SignalService, CloudService,
   PortEngine, DeviceSpecService, PlanManager,
-  CanvasController,
+  CanvasController, HistoryManager,
   SidebarController, LayerController, InspectorController, UIController
 });
 
@@ -37,6 +38,21 @@ document.addEventListener('click', () => UIController.closeAllDropdowns());
 
 document.addEventListener('keydown', e => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+  if (e.ctrlKey || e.metaKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) {
+      e.preventDefault();
+      HistoryManager.undo();
+      return;
+    }
+    if ((k === 'z' && e.shiftKey) || k === 'y') {
+      e.preventDefault();
+      HistoryManager.redo();
+      return;
+    }
+  }
+
   if (e.key === 'Escape') {
     if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
     if (CanvasController.interaction.mode === 'drawZone') CanvasController.cancelZoneDraw();
@@ -60,6 +76,7 @@ document.addEventListener('keydown', e => {
 function bootstrap() {
   PlanManager.init();
   CanvasController.init();
+  HistoryManager.syncButtons();
   requestAnimationFrame(() => CanvasController.fitToContent());
   DataService.init(false);
   CloudService.initCustomEquipmentSync();
