@@ -1,7 +1,7 @@
 /* ============================================================================
  * [4. CANVAS] 無限畫布引擎、幾何計算、沿線字、分欄式拉線選單與物件互動
  * ============================================================================ */
-import { $, esc, escAttr, Utils, Config, SignalRegistry, AppState } from './core.js';
+import { $, esc, escAttr, Utils, EventBus, Config, SignalRegistry, AppState } from './core.js';
 import { DataService } from './services.js';
 import { PortEngine, PlanManager } from './domain.js';
 import { LayerController, InspectorController, UIController } from './ui.js';
@@ -253,6 +253,7 @@ export const CanvasController = {
     Object.assign(AppState.canvas, { selectedEntity: { type: 'node', id: node.id }, radialMenuNodeId: null, radialHoverRoot: null });
     this.touchNodePort(node.id, false);
     PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
+    EventBus.emit('canvas:action', { type: 'node:add', node });
   },
   returnNodeToCatalog(nodeId, e) {
     e?.stopPropagation();
@@ -330,7 +331,9 @@ export const CanvasController = {
       plan.notes.push(item);
       AppState.canvas.selectedEntity = { type: 'note', id: item.id };
       this.setTool('select');
-      return PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+      PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+      EventBus.emit('canvas:action', { type: 'note:add', note: item });
+      return;
     }
     const prev = AppState.canvas.radialMenuNodeId;
     Object.assign(AppState.canvas, { selectedEntity: null, radialMenuNodeId: null, radialHoverRoot: null });
@@ -404,6 +407,7 @@ export const CanvasController = {
     }
     const v = SignalRegistry.resolveVisual(rk, bk), lbl = v.branchLabel ? `${v.rootLabel} · ${v.branchLabel}` : v.rootLabel;
     UIController.showToast(ev.status === 'warn' && ev.adapterNote ? `已建立 ${lbl} 連線，${ev.adapterNote}` : `已建立 ${lbl} 連線`);
+    EventBus.emit('canvas:action', { type: 'cable:add', cable });
   },
   cancelCableConnect() {
     const fromId = this.interaction.targetId;
@@ -595,6 +599,7 @@ export const CanvasController = {
         AppState.canvas.selectedEntity = { type: 'zone', id: zone.id };
         this.setTool('select');
         PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+        EventBus.emit('canvas:action', { type: 'zone:add', zone });
       }
     }
     Object.assign(this.interaction, { mode: null, targetId: null });
