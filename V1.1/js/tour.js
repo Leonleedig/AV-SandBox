@@ -1,8 +1,9 @@
 /* ============================================================================
- * [TOUR] 五章導引引擎（聚光燈遮罩、極簡氣泡卡、面板狀態偵測與集中腳本）
+ * [TOUR] 五章導引引擎（聚光燈遮罩、極簡氣泡卡、實作通過條件與集中腳本）
  * ============================================================================ */
-import { $, esc, AppState } from './core.js';
+import { $, esc, EventBus, AppState } from './core.js';
 import { PlanManager } from './domain.js';
+import { CanvasController } from './canvas.js';
 import { SidebarController, InspectorController, UIController } from './ui.js';
 import { WelcomeController } from './welcome.js';
 
@@ -37,6 +38,8 @@ export const TourController = {
   currentChapterId: null,
   steps: [],
   stepIndex: 0,
+  completedSteps: new Set(),
+  advanceTimer: null,
   domReady: false,
 
   // 各章節集中定義（後續可直接在此擴充每節細部步驟，不動其他檔案）
@@ -68,39 +71,87 @@ export const TourController = {
       id: 'ch2',
       code: 'ch2',
       title: '右側面板',
-      desc: '面板開合／器材庫／繪製工具／圖層',
+      desc: '面板開合／放器材／拉線／區域框／便利貼／圖層',
       sections: [
         createSidebarToggleSection('ch2.toggle', true),
         {
           id: 'ch2.catalog',
-          label: '器材庫',
+          label: '拖曳／放置器材',
           steps: [
             {
               target: '#sidebarPane_catalog',
-              title: '器材庫（DragManage 同步清冊）',
-              body: '可依關鍵字或分類篩選可用器材，直接「點擊」或「拖曳」至畫布放置；點擊最下方可登錄額外規劃器材。',
+              title: '拖曳或點擊放置器材',
+              body: '請從右側器材庫任選一項器材，直接點擊或拖曳到畫布上放置。完成後會自動進入下一步。',
+              waitFor: 'node:add',
+              checkPass: () => (PlanManager.getCurrentPlan()?.nodes?.length || 0) >= 2,
+              pendingBody: '已放置第 1 項器材！為了練習下一步的拉線，請再任選 1 項器材放到畫布上。',
               beforeShow: () => {
                 WelcomeController.close();
                 InspectorController.close();
                 UIController.toggleSidebar(true);
                 SidebarController.setTab('catalog');
+                CanvasController.setTool('select');
               }
             }
           ]
         },
         {
-          id: 'ch2.tools',
-          label: '繪製工具',
+          id: 'ch2.cable',
+          label: '拉線連線',
           steps: [
             {
-              target: '#sidebarPane_tools',
-              title: '繪製工具（選取／區域框／便利貼）',
-              body: '切換為「場地區域框」可在畫布自由拖曳拉出分區；切換為「討論便利貼」可點擊畫布釘選走線與討論備註。',
+              target: '#canvasViewport',
+              popoverPos: 'top-left',
+              title: '建立訊號連線（拉線）',
+              body: '滑鼠移到任一器材邊緣，點擊圓周上的「＋」選擇訊號分類與格式，再拉到另一個器材放開建立連線。',
+              waitFor: 'cable:add',
+              beforeShow: () => {
+                WelcomeController.close();
+                InspectorController.close();
+                UIController.toggleSidebar(true);
+                CanvasController.setTool('select');
+                const firstNode = PlanManager.getCurrentPlan()?.nodes?.[0];
+                if (firstNode) CanvasController.touchNodePort(firstNode.id, false);
+              }
+            }
+          ]
+        },
+        {
+          id: 'ch2.zone',
+          label: '拖曳場地區域框',
+          steps: [
+            {
+              target: '#canvasViewport',
+              popoverPos: 'top-left',
+              title: '拖曳拉出場地區域框',
+              body: '已為您切換為「場地區域框」工具，請在畫布空白處按住滑鼠左鍵並拖曳，拉出一個場地區域框。',
+              waitFor: 'zone:add',
               beforeShow: () => {
                 WelcomeController.close();
                 InspectorController.close();
                 UIController.toggleSidebar(true);
                 SidebarController.setTab('tools');
+                CanvasController.setTool('zone');
+              }
+            }
+          ]
+        },
+        {
+          id: 'ch2.note',
+          label: '增加討論便利貼',
+          steps: [
+            {
+              target: '#canvasViewport',
+              popoverPos: 'top-left',
+              title: '放置討論便利貼',
+              body: '已為您切換為「討論便利貼」工具，請點擊畫布任一空白處放置一張便利貼，即可完成實作練習。',
+              waitFor: 'note:add',
+              beforeShow: () => {
+                WelcomeController.close();
+                InspectorController.close();
+                UIController.toggleSidebar(true);
+                SidebarController.setTab('tools');
+                CanvasController.setTool('note');
               }
             }
           ]
@@ -118,6 +169,7 @@ export const TourController = {
                 InspectorController.close();
                 UIController.toggleSidebar(true);
                 SidebarController.setTab('layers');
+                CanvasController.setTool('select');
               }
             }
           ]
@@ -268,6 +320,37 @@ export const TourController = {
     window.addEventListener('resize', () => {
       if (this.isRunning) this.positionCurrentStep();
     });
+    EventBus.on('canvas:action', payload => this.handleCanvasAction(payload));
+  },
+
+  handleCanvasAction(payload) {
+    if (!this.isRunning || !payload?.type) return;
+    const step = this.steps[this.stepIndex];
+    if (!step?.waitFor || step.waitFor !== payload.type) return;
+
+    if (typeof step.checkPass === 'function' && !step.checkPass(payload)) {
+      if (step.pendingBody && $('tourStepBody')) $('tourStepBody').textContent = step.pendingBody;
+      return;
+    }
+
+    this.completedSteps.add(this.stepIndex);
+    const nextBtn = $('tourNextBtn');
+    if (nextBtn) {
+      nextBtn.disabled = false;
+      nextBtn.textContent = '✓ 已完成';
+    }
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = setTimeout(() => {
+      this.advanceTimer = null;
+      if (this.isRunning) this.next(true);
+    }, 450);
+  },
+
+  isStepLocked(idx = this.stepIndex) {
+    const step = this.steps[idx];
+    if (!step?.waitFor) return false;
+    if (PlanManager.getCurrentPlan()?.isLocked) return false;
+    return !this.completedSteps.has(idx);
   },
 
   ensureOverlayDom() {
@@ -279,7 +362,7 @@ export const TourController = {
     wrap.innerHTML = `
       <div id="tourBackdropFallback" style="z-index:90;" class="hidden fixed inset-0 bg-slate-900/60"></div>
       <div id="tourSpotlight" style="z-index:91;" class="tour-spotlight hidden"></div>
-      <div id="tourPopover" style="z-index:92;" class="tour-popover fixed w-80 max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-orange-200/90 shadow-2xl overflow-hidden text-xs">
+      <div id="tourPopover" style="z-index:92;" class="tour-popover pointer-events-auto fixed w-80 max-w-[calc(100vw-24px)] bg-white rounded-2xl border border-orange-200/90 shadow-2xl overflow-hidden text-xs">
         <div class="px-4 py-2.5 bg-orange-600 text-white flex items-center justify-between gap-2">
           <h3 id="tourStepTitle" class="text-sm font-bold text-white truncate"></h3>
           <button type="button" onclick="TourController.stop()" title="結束導引 (Esc)"
@@ -293,7 +376,7 @@ export const TourController = {
             <button type="button" id="tourPrevBtn" onclick="TourController.prev()"
               class="text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors disabled:opacity-30 disabled:pointer-events-none cursor-pointer">上一步</button>
             <button type="button" id="tourNextBtn" onclick="TourController.next()"
-              class="text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors cursor-pointer">下一步</button>
+              class="text-xs font-bold text-orange-600 hover:text-orange-700 transition-colors disabled:text-slate-400 disabled:font-medium disabled:cursor-not-allowed cursor-pointer">下一步</button>
           </div>
         </div>
       </div>`;
@@ -308,7 +391,7 @@ export const TourController = {
       return { chapterId: 'ch3', sectionId: secId };
     }
     const tab = AppState.sidebarTab || 'catalog';
-    const tabSec = { catalog: 'ch2.catalog', tools: 'ch2.tools', layers: 'ch2.layers' }[tab] || 'ch2.catalog';
+    const tabSec = { catalog: 'ch2.catalog', tools: 'ch2.zone', layers: 'ch2.layers' }[tab] || 'ch2.catalog';
     return { chapterId: 'ch2', sectionId: tabSec };
   },
 
@@ -360,6 +443,10 @@ export const TourController = {
     const ch = this.CHAPTERS[chapterId];
     if (!ch) return;
 
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = null;
+    this.completedSteps.clear();
+
     this.ensureOverlayDom();
     this.currentChapterId = chapterId;
     this.steps = [];
@@ -380,10 +467,14 @@ export const TourController = {
   },
 
   stop() {
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = null;
     this.isRunning = false;
     this.currentChapterId = null;
     this.steps = [];
     this.stepIndex = 0;
+    this.completedSteps.clear();
+    if (AppState.canvas.activeTool !== 'select') CanvasController.setTool('select');
     $('tourOverlay')?.classList.add('hidden');
   },
 
@@ -391,8 +482,11 @@ export const TourController = {
     return this.isRunning;
   },
 
-  next() {
+  next(force = false) {
     if (!this.isRunning) return;
+    if (!force && this.isStepLocked()) return;
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = null;
     if (this.stepIndex < this.steps.length - 1) {
       this.stepIndex++;
       this.renderStep();
@@ -403,6 +497,8 @@ export const TourController = {
 
   prev() {
     if (!this.isRunning || this.stepIndex <= 0) return;
+    clearTimeout(this.advanceTimer);
+    this.advanceTimer = null;
     this.stepIndex--;
     this.renderStep();
   },
@@ -415,12 +511,28 @@ export const TourController = {
       try { step.beforeShow(); } catch (err) { console.warn('[TourController.beforeShow]', err); }
     }
 
+    const interactive = Boolean(step.waitFor);
+    const locked = this.isStepLocked();
+    const overlay = $('tourOverlay');
+    if (overlay) {
+      overlay.classList.toggle('pointer-events-none', interactive);
+      overlay.classList.toggle('pointer-events-auto', !interactive);
+    }
+
     $('tourStepTitle').textContent = step.title;
-    $('tourStepBody').textContent = step.body;
+    const planLocked = Boolean(PlanManager.getCurrentPlan()?.isLocked);
+    $('tourStepBody').textContent = (interactive && planLocked)
+      ? `${step.body}（目前方案已鎖定，可直接點下一步）`
+      : step.body;
 
     const prevBtn = $('tourPrevBtn'), nextBtn = $('tourNextBtn');
     if (prevBtn) prevBtn.disabled = this.stepIndex === 0;
-    if (nextBtn) nextBtn.textContent = this.stepIndex === this.steps.length - 1 ? '完成' : '下一步';
+    if (nextBtn) {
+      nextBtn.disabled = locked;
+      nextBtn.textContent = locked
+        ? '請先完成操作'
+        : (this.stepIndex === this.steps.length - 1 ? '完成' : '下一步');
+    }
 
     requestAnimationFrame(() => this.positionCurrentStep());
   },
@@ -450,15 +562,22 @@ export const TourController = {
       Object.assign(spot.style, { left: `${sl}px`, top: `${st}px`, width: `${sw}px`, height: `${sh}px` });
 
       const pw = pop.offsetWidth || 320, ph = pop.offsetHeight || 160, gap = 14;
-      let left = sl + sw / 2 - pw / 2;
-      let top = st + sh + gap;
+      let left, top;
 
-      if (top + ph > vh - 12) {
-        if (st - ph - gap >= 12) top = st - ph - gap;
-        else if (sl - pw - gap >= 12) { left = sl - pw - gap; top = st + sh / 2 - ph / 2; }
-        else if (sl + sw + gap + pw <= vw - 12) { left = sl + sw + gap; top = st + sh / 2 - ph / 2; }
-        else { top = vh - ph - 16; }
+      if (step.popoverPos === 'top-left') {
+        left = sl + 16;
+        top = st + 16;
+      } else {
+        left = sl + sw / 2 - pw / 2;
+        top = st + sh + gap;
+        if (top + ph > vh - 12) {
+          if (st - ph - gap >= 12) top = st - ph - gap;
+          else if (sl - pw - gap >= 12) { left = sl - pw - gap; top = st + sh / 2 - ph / 2; }
+          else if (sl + sw + gap + pw <= vw - 12) { left = sl + sw + gap; top = st + sh / 2 - ph / 2; }
+          else { top = vh - ph - 16; }
+        }
       }
+
       left = Math.max(12, Math.min(vw - pw - 12, left));
       top = Math.max(12, Math.min(vh - ph - 12, top));
       Object.assign(pop.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, transform: 'none' });
