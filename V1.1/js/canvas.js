@@ -5,12 +5,13 @@ import { $, esc, escAttr, Utils, Config, SignalRegistry, AppState } from './core
 import { DataService } from './services.js';
 import { PortEngine, PlanManager } from './domain.js';
 import { LayerController, InspectorController, UIController } from './ui.js';
+import { HistoryManager } from './history.js';
 
 export const CanvasController = {
   PORT_IDLE_MS: 3000,
   interaction: {
     mode: null, targetId: null, endType: null, cableRoot: 'audio', cableBranch: null,
-    waypointIndex: -1, lastTapWpKey: null, lastTapWpTime: 0,
+    waypointIndex: -1, lastTapWpKey: null, lastTapWpTime: 0, skipDragHistory: false,
     startX: 0, startY: 0, origX: 0, origY: 0, origW: 0, origH: 0,
     moved: false, overSidebar: false, lastTapNodeId: null, lastTapTime: 0
   },
@@ -240,6 +241,7 @@ export const CanvasController = {
     if (plan.isLocked) return UIController.showToast('此方案已鎖定定案，無法新增器材');
     if (plan.nodes.some(n => n.sourceKey === key)) return UIController.showToast('此器材已在目前畫布中');
     const it = DataService.getAllCatalogItems().find(i => DataService.getSourceKey(i) === key); if (!it) return;
+    HistoryManager.record(plan);
     const cat = it.category || '未分類';
     AppState.canvas.hiddenEquipmentCategories.delete(cat);
     const node = {
@@ -257,6 +259,7 @@ export const CanvasController = {
     const plan = PlanManager.getCurrentPlan();
     if (!plan || plan.isLocked) { if (plan?.isLocked) UIController.showToast('此方案已鎖定定案'); return; }
     const node = plan.nodes.find(n => n.id === nodeId); if (!node) return;
+    HistoryManager.record(plan);
     const openNodeId = InspectorController.isOpen() ? InspectorController.activeNodeId : null;
     const affectsOpenNode = openNodeId && openNodeId !== nodeId && plan.cables.some(c => (c.from === nodeId && c.to === openNodeId) || (c.to === nodeId && c.from === openNodeId));
     plan.nodes = plan.nodes.filter(n => n.id !== nodeId);
@@ -273,6 +276,7 @@ export const CanvasController = {
     if (e.pointerType !== 'touch') return;
     this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.touchPointers.size < 2) return;
+    HistoryManager.cancelDrag();
     const plan = PlanManager.getCurrentPlan();
     if (plan) {
       const { mode, targetId, origX, origY, origW, origH } = this.interaction;
@@ -319,6 +323,7 @@ export const CanvasController = {
 
     if (e.target.id !== 'canvasViewport' && e.target.id !== 'canvasWorld') return;
     if (tool === 'note' && plan && !plan.isLocked) {
+      HistoryManager.record(plan);
       const pt = this.screenToWorld(e.clientX, e.clientY);
       const item = { id: Utils.uid('note'), title: '討論便利貼', text: '', collapsed: false, x: Math.round(pt.x - 96), y: Math.round(pt.y - 48) };
       AppState.canvas.showNotes = true;
@@ -336,7 +341,7 @@ export const CanvasController = {
     if (this.touchPointers.size >= 2) return;
     e.stopPropagation();
     if (this.interaction.mode === 'connectCable') return this.finishCableConnect(nodeId);
-    const node = PlanManager.getCurrentPlan()?.nodes.find(n => n.id === nodeId); if (!node) return;
+    const plan = PlanManager.getCurrentPlan(), node = plan?.nodes.find(n => n.id === nodeId); if (!node) return;
     const now = Date.now(), dbl = this.interaction.lastTapNodeId === nodeId && (now - this.interaction.lastTapTime) < 340;
     this.interaction.lastTapNodeId = nodeId; this.interaction.lastTapTime = now;
     const prev = AppState.canvas.radialMenuNodeId;
@@ -344,6 +349,7 @@ export const CanvasController = {
     if (prev && prev !== nodeId) this.touchNodePort(prev, false);
     this.touchNodePort(nodeId, true);
     if (dbl || InspectorController.isOpen()) InspectorController.open('node', nodeId);
+    if (!plan.isLocked) HistoryManager.beginDrag(plan);
     Object.assign(this.interaction, { mode: 'dragNode', targetId: nodeId, startX: e.clientX, startY: e.clientY, origX: node.x, origY: node.y, moved: false, overSidebar: false });
     this.renderNodes(); this.renderRadialMenu();
   },
@@ -386,6 +392,7 @@ export const CanvasController = {
     const ev = (fromN && toN) ? PortEngine.evaluateTarget(fromN, toN, rk, bk, plan.cables) : { status: 'ok', adapterNote: '', isBi: false };
     if (ev.status === 'block') return this.cancelCableConnect();
     this.cancelCableConnect();
+    HistoryManager.record(plan);
     AppState.canvas.visibleCableRoots.add(rk);
     const cable = { id: Utils.uid('cable'), from: fromId, to: targetId, root: rk, branch: bk, note: ev.adapterNote || '', startAngle: null, endAngle: null, isBi: Boolean(ev.isBi), compatStatus: ev.status === 'warn' ? 'warn' : 'ok', waypoints: [] };
     plan.cables.push(cable);
@@ -406,17 +413,21 @@ export const CanvasController = {
     this.renderNodes();
   },
   startCableEndDrag(e, cableId, endType) {
-    if (this.touchPointers.size >= 2 || PlanManager.getCurrentPlan()?.isLocked) return;
-    e.stopPropagation(); Object.assign(this.interaction, { mode: 'dragCableEnd', targetId: cableId, endType });
+    const plan = PlanManager.getCurrentPlan();
+    if (this.touchPointers.size >= 2 || !plan || plan.isLocked) return;
+    e.stopPropagation();
+    HistoryManager.beginDrag(plan);
+    Object.assign(this.interaction, { mode: 'dragCableEnd', targetId: cableId, endType, moved: false });
   },
   addWaypointFromMidpoint(e, cableId, idx) {
     const plan = PlanManager.getCurrentPlan(), c = plan && !plan.isLocked && plan.cables.find(x => x.id === cableId);
     if (this.touchPointers.size >= 2 || !c) return;
     e.stopPropagation();
+    HistoryManager.record(plan);
     if (!Array.isArray(c.waypoints)) c.waypoints = [];
     const pt = this.screenToWorld(e.clientX, e.clientY), wp = { x: Math.round(pt.x), y: Math.round(pt.y) };
     c.waypoints.splice(idx, 0, wp);
-    Object.assign(this.interaction, { mode: 'dragWaypoint', targetId: cableId, waypointIndex: idx, startX: e.clientX, startY: e.clientY, origX: wp.x, origY: wp.y, moved: true, lastTapWpKey: null, lastTapWpTime: 0 });
+    Object.assign(this.interaction, { mode: 'dragWaypoint', targetId: cableId, waypointIndex: idx, startX: e.clientX, startY: e.clientY, origX: wp.x, origY: wp.y, moved: true, skipDragHistory: true, lastTapWpKey: null, lastTapWpTime: 0 });
     this.renderCables();
   },
   startWaypointDrag(e, cableId, idx) {
@@ -426,19 +437,22 @@ export const CanvasController = {
     const now = Date.now(), key = `${cableId}_${idx}`;
     if (this.interaction.lastTapWpKey === key && (now - this.interaction.lastTapWpTime) < 350) {
       this.interaction.lastTapWpKey = null; this.interaction.lastTapWpTime = 0;
+      HistoryManager.record(plan);
       c.waypoints.splice(idx, 1); this.renderCables(); PlanManager.saveToStorage(); return;
     }
-    Object.assign(this.interaction, { mode: 'dragWaypoint', targetId: cableId, waypointIndex: idx, startX: e.clientX, startY: e.clientY, origX: wp.x, origY: wp.y, moved: false, lastTapWpKey: key, lastTapWpTime: now });
+    HistoryManager.beginDrag(plan);
+    Object.assign(this.interaction, { mode: 'dragWaypoint', targetId: cableId, waypointIndex: idx, startX: e.clientX, startY: e.clientY, origX: wp.x, origY: wp.y, moved: false, skipDragHistory: false, lastTapWpKey: key, lastTapWpTime: now });
   },
   startZoneDrag(e, zoneId, isResize = false) {
     if (AppState.canvas.activeTool === 'zone') return;
     if (this.touchPointers.size >= 2 || e.target.tagName === 'INPUT') return;
     e.stopPropagation();
     if (document.activeElement?.matches?.('[data-zone-label-input]')) document.activeElement.blur();
-    const z = PlanManager.getCurrentPlan()?.zones.find(x => x.id === zoneId); if (!z) return;
+    const plan = PlanManager.getCurrentPlan(), z = plan?.zones.find(x => x.id === zoneId); if (!z) return;
     AppState.canvas.selectedEntity = { type: 'zone', id: zoneId };
     if (InspectorController.isOpen()) InspectorController.open('zone', zoneId);
-    Object.assign(this.interaction, { mode: isResize ? 'resizeZone' : 'dragZone', targetId: zoneId, startX: e.clientX, startY: e.clientY, origX: z.x, origY: z.y, origW: z.w, origH: z.h });
+    if (!plan.isLocked) HistoryManager.beginDrag(plan);
+    Object.assign(this.interaction, { mode: isResize ? 'resizeZone' : 'dragZone', targetId: zoneId, startX: e.clientX, startY: e.clientY, origX: z.x, origY: z.y, origW: z.w, origH: z.h, moved: false });
     this.renderZones();
   },
   startNoteDrag(e, noteId) {
@@ -446,8 +460,9 @@ export const CanvasController = {
     if (this.interaction.mode === 'connectCable') { e.preventDefault(); e.stopPropagation(); return this.finishCableConnect(noteId); }
     if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
     e.stopPropagation();
-    const nt = PlanManager.getCurrentPlan()?.notes.find(x => x.id === noteId); if (!nt) return;
+    const plan = PlanManager.getCurrentPlan(), nt = plan?.notes.find(x => x.id === noteId); if (!nt) return;
     AppState.canvas.selectedEntity = { type: 'note', id: noteId };
+    if (!plan.isLocked) HistoryManager.beginDrag(plan);
     Object.assign(this.interaction, { mode: 'dragNote', targetId: noteId, startX: e.clientX, startY: e.clientY, origX: nt.x, origY: nt.y, moved: false });
   },
   handleNoteInputPointerDown(e, noteId) {
@@ -482,6 +497,7 @@ export const CanvasController = {
       const ep = n ? { ...n, _endpointType: 'node' } : (nt ? { ...nt, _endpointType: 'note' } : null); if (!ep) return;
       const g = this.getEndpointGeometry(ep), pt = this.screenToWorld(e.clientX, e.clientY);
       c[endType === 'start' ? 'startAngle' : 'endAngle'] = Math.atan2(pt.y - g.cy, pt.x - g.cx);
+      this.interaction.moved = true;
       return this.updateSingleCableDom(c.id);
     }
     if (plan.isLocked) return;
@@ -527,7 +543,7 @@ export const CanvasController = {
   },
   handleWindowPointerUp(e) {
     if (e.pointerType === 'touch') this.touchPointers.delete(e.pointerId);
-    const { mode, targetId, moved, overSidebar } = this.interaction; if (!mode) return;
+    const { mode, targetId, moved, overSidebar, origX, origY, skipDragHistory } = this.interaction; if (!mode) return;
     if (mode === 'touchPan') { if (!this.touchPointers.size) { this.interaction.mode = null; this.pinchStartWorldMid = null; } return; }
     if (mode === 'connectCable') {
       const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-node-id], [data-note-id]');
@@ -537,22 +553,33 @@ export const CanvasController = {
     }
     if (mode === 'dragNode') {
       $('sidebarReturnOverlay')?.classList.add('hidden');
-      if (overSidebar) { this.interaction.mode = null; this.interaction.overSidebar = false; return this.returnNodeToCatalog(targetId); }
+      if (overSidebar) {
+        const n = PlanManager.getCurrentPlan()?.nodes.find(x => x.id === targetId);
+        if (n) { n.x = origX; n.y = origY; }
+        HistoryManager.cancelDrag();
+        this.interaction.mode = null; this.interaction.overSidebar = false;
+        return this.returnNodeToCatalog(targetId);
+      }
       if (targetId) this.touchNodePort(targetId, false);
+      HistoryManager.commitDrag(moved);
       if (moved) PlanManager.saveToStorage();
     } else if (mode === 'dragNote') {
       const nt = PlanManager.getCurrentPlan()?.notes.find(x => x.id === targetId);
-      if (nt?.collapsed && !moved) this.toggleNoteCollapse(nt.id);
-      else if (moved) PlanManager.saveToStorage();
+      if (nt?.collapsed && !moved) { HistoryManager.cancelDrag(); this.toggleNoteCollapse(nt.id); }
+      else { HistoryManager.commitDrag(moved); if (moved) PlanManager.saveToStorage(); }
     } else if (mode === 'dragCableEnd' || mode === 'dragZone' || mode === 'resizeZone') {
-      PlanManager.saveToStorage();
+      HistoryManager.commitDrag(moved);
+      if (moved) PlanManager.saveToStorage();
     } else if (mode === 'dragWaypoint') {
+      if (!skipDragHistory) HistoryManager.commitDrag(moved);
       if (moved) PlanManager.saveToStorage();
       this.interaction.waypointIndex = -1;
+      this.interaction.skipDragHistory = false;
     } else if (mode === 'drawZone') {
       $('zonePreviewBox')?.classList.add('hidden');
       const plan = PlanManager.getCurrentPlan();
       if (plan && !plan.isLocked && moved) {
+        HistoryManager.record(plan);
         const x1 = this.interaction.origX, y1 = this.interaction.origY;
         const x2 = this.interaction.origW, y2 = this.interaction.origH;
         const zone = {
@@ -644,14 +671,20 @@ export const CanvasController = {
   updateZoneLabelInline(id, val, el = null) {
     const plan = PlanManager.getCurrentPlan(), z = plan && !plan.isLocked && plan.zones.find(x => x.id === id);
     if (!z) return;
-    z.label = el ? (String(el.value ?? '').trim() || '場地區域（按我編輯）') : val;
+    const next = el ? (String(el.value ?? '').trim() || '場地區域（按我編輯）') : val;
+    if (z.label !== next) {
+      HistoryManager.recordText(`zone_label_${id}`, plan);
+      z.label = next;
+      PlanManager.saveToStorage();
+    }
     if (el && el.value !== z.label) el.value = z.label;
-    PlanManager.saveToStorage();
   },
   commitZoneLabelInline(id, el) { this.updateZoneLabelInline(id, el?.value, el); },
   handleZoneLabelKeydown(e, el) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); el.blur(); } },
   deleteZone(id) {
     const plan = PlanManager.getCurrentPlan(); if (!plan || plan.isLocked) return;
+    if (!plan.zones.some(z => z.id === id)) return;
+    HistoryManager.record(plan);
     plan.zones = plan.zones.filter(z => z.id !== id);
     if (AppState.canvas.selectedEntity?.id === id) InspectorController.close();
     this.renderZones(); LayerController.render(); PlanManager.saveToStorage();
@@ -765,17 +798,24 @@ export const CanvasController = {
   },
   updateNoteField(id, field, val) {
     const plan = PlanManager.getCurrentPlan(), nt = plan && !plan.isLocked && plan.notes.find(x => x.id === id);
-    if (nt) { nt[field] = val; PlanManager.saveToStorage(); }
+    if (nt && nt[field] !== val) {
+      HistoryManager.recordText(`note_${field}_${id}`, plan);
+      nt[field] = val;
+      PlanManager.saveToStorage();
+    }
   },
   toggleNoteCollapse(id, e) {
     e?.stopPropagation();
     const plan = PlanManager.getCurrentPlan(), nt = plan?.notes.find(x => x.id === id); if (!nt) return;
+    if (!plan.isLocked) HistoryManager.record(plan);
     nt.collapsed = !nt.collapsed; this.renderNotes(); this.renderCables();
     if (!plan.isLocked) PlanManager.saveToStorage();
   },
   deleteNote(id, e) {
     e?.stopPropagation();
     const plan = PlanManager.getCurrentPlan(); if (!plan || plan.isLocked) return;
+    if (!plan.notes.some(n => n.id === id)) return;
+    HistoryManager.record(plan);
     const openNodeId = InspectorController.isOpen() ? InspectorController.activeNodeId : null;
     const dropped = plan.cables.filter(c => c.from === id || c.to === id);
     const dropCables = new Set(dropped.map(c => c.id));
