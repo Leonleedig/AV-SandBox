@@ -81,6 +81,7 @@ export const DeviceSpecService = {
   COLLECTION_NAME: 'device_specs', SCHEMA_VERSION: 1, ADD_NEW: '__ADD_NEW__', GENERIC: '__GENERIC__',
   DIR_TEXT: { in: '輸入', out: '輸出', bi: '雙向' },
   isEditing: false, activeNodeId: null, inlineAddMode: null, inlineColor: '#d97706',
+  collapsedGroups: new Set(),
   draft: { dir: '', root: '', branch: '', qty: 1 },
 
   initSync() { CloudService.onFirestoreReady(() => this.loadAll()); },
@@ -146,6 +147,10 @@ export const DeviceSpecService = {
     this.isEditing = false; this.inlineAddMode = null;
     this.draft = { dir: '', root: '', branch: '', qty: 1 }; this.activeNodeId = nodeId;
   },
+  togglePortGroup(key) {
+    this.collapsedGroups.has(key) ? this.collapsedGroups.delete(key) : this.collapsedGroups.add(key);
+    this.refreshInspectorSection();
+  },
   renderInspectorSection(node) {
     const plan = PlanManager.getCurrentPlan(), { specKey, displayName, isByModel } = this.resolveSpecIdentity(node);
     const st = PortEngine.getNodePortStates(node, plan?.cables || []), ports = st.ports;
@@ -154,24 +159,36 @@ export const DeviceSpecService = {
     const roots = SignalRegistry.getActiveRoots(), branches = this.draft.root ? SignalRegistry.getActiveBranches(this.draft.root) : [];
     const qtyDisplay = this.draft.qty === null ? '∞' : String(this.draft.qty);
 
+    const groups = [
+      { key: 'port_in', label: '輸入', items: ports.filter(p => p.dir === 'in') },
+      { key: 'port_out', label: '輸出', items: ports.filter(p => p.dir === 'out') },
+      { key: 'port_bi', label: '雙向', items: ports.filter(p => p.dir === 'bi') }
+    ].filter(g => g.items.length > 0);
+
     const listHtml = !ports.length
       ? `<div class="py-2 text-[11px] text-slate-400">尚未登記（假設全字典選項皆可用）</div>`
-      : ports.map((p, i) => {
-          const vis = SignalRegistry.resolveVisual(p.root, p.branch), isZero = p.count === 0, isFull = p.count !== null && p.count > 0 && p.remaining === 0;
-          const cnt = p.count === null ? '∞' : (isZero ? '0（無此接端）' : `餘 ${p.remaining}/${p.count}`);
-          return `
-            <div class="py-1.5 flex items-center justify-between gap-2 text-[11px] ${isZero ? 'opacity-50' : ''}">
-              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold shrink-0">${this.DIR_TEXT[p.dir] || p.dir}</span>
-                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${vis.color};"></span>
-                <span class="font-semibold text-slate-800">${esc(vis.rootLabel)}</span>
-                <span class="text-slate-400">·</span><span class="text-slate-600">${esc(vis.branchLabel || '通用')}</span>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span class="font-mono ${isFull ? 'text-rose-600 font-bold' : 'text-slate-500'}">${cnt}</span>
-                ${this.isEditing ? `<button type="button" onclick="DeviceSpecService.removePort('${safeKey}','${safeName}',${i})" title="移除此接端" class="w-5 h-5 rounded-md text-slate-400 hover:bg-rose-50 hover:text-rose-600 flex items-center justify-center cursor-pointer"><span class="material-icons icon-xs">close</span></button>` : ''}
-              </div>
+      : groups.map(g => {
+          const collapsed = this.collapsedGroups.has(g.key);
+          const rowsHtml = g.items.map(p => {
+            const vis = SignalRegistry.resolveVisual(p.root, p.branch), isZero = p.count === 0, isFull = p.count !== null && p.count > 0 && p.remaining === 0;
+            const cnt = p.count === null ? '∞' : (isZero ? '0（無此接端）' : `餘 ${p.remaining}/${p.count}`);
+            return `<div style="background-color:${vis.color};"
+              class="px-2.5 py-1.5 rounded-lg text-white flex items-center gap-1.5 text-[11px] shadow-2xs ${isZero ? 'opacity-50' : ''}">
+              <span class="font-semibold text-white truncate">${esc(vis.rootLabel)}</span>
+              <span class="text-white/60 shrink-0">·</span>
+              <span class="text-white/90 truncate">${esc(vis.branchLabel || '通用')}</span>
+              <span class="ml-auto font-mono shrink-0 ${isFull ? 'bg-black/25 px-1.5 py-0.5 rounded text-white font-bold' : 'text-white/90'}">${cnt}</span>
+              ${this.isEditing ? `<button type="button" onclick="DeviceSpecService.removePort('${safeKey}','${safeName}',${p.idx})" title="移除此接端" class="w-5 h-5 rounded-md text-white/80 hover:bg-white/20 hover:text-white flex items-center justify-center shrink-0 cursor-pointer transition-colors"><span class="material-icons icon-xs">close</span></button>` : ''}
             </div>`;
+          }).join('');
+          return `<div class="space-y-1">
+            <button type="button" onclick="DeviceSpecService.togglePortGroup('${g.key}')" class="w-full flex items-center gap-1 py-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 cursor-pointer">
+              <span class="material-icons icon-sm transition-transform ${collapsed ? '-rotate-90' : ''}">expand_more</span>
+              <span>${g.label}</span>
+              <span class="text-[10px] font-mono text-slate-400">(${g.items.length})</span>
+            </button>
+            ${collapsed ? '' : `<div class="space-y-1.5">${rowsHtml}</div>`}
+          </div>`;
         }).join('');
 
     let editorHtml = '';
@@ -198,7 +215,7 @@ export const DeviceSpecService = {
           </select>
         </div>`;
       editorHtml = `
-        <div class="pt-2.5 mt-1 border-t border-dashed border-slate-200 space-y-2">
+        <div class="pt-3 mt-2 border-t border-dashed border-slate-200 space-y-2.5">
           <div class="text-[10px] text-slate-400 truncate" title="同機種共用此份雲端接端規格">共用鍵值：${isByModel ? '型號' : '本名'} · ${esc(displayName)}</div>
           ${topControls}
           <div class="flex items-center gap-2">
@@ -217,21 +234,24 @@ export const DeviceSpecService = {
       : 'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-medium text-slate-600 transition-colors cursor-pointer shrink-0';
 
     return `
-      <div id="inspectorPortSpecSection" class="pt-3 border-t border-slate-100 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="font-semibold text-slate-600">接端性能</span>
-            <span class="text-[11px] ${st.hasSpec ? 'font-medium text-emerald-600' : 'text-slate-400'}">${st.hasSpec ? `${ports.length} 組設定` : '未建檔（自由）'}</span>
-          </div>
+      <section id="inspectorPortSpecSection" class="${this.isEditing ? '' : 'pt-3 border-t border-slate-100 '}space-y-2">
+        <header class="flex items-center gap-1.5">
+          <span class="font-semibold text-slate-600 shrink-0">接端性能</span>
+          <span class="mr-auto text-[11px] truncate ${st.hasSpec ? 'font-medium text-emerald-600' : 'text-slate-400'}">${st.hasSpec ? `${ports.length} 組設定` : '未建檔（自由）'}</span>
           <button type="button" onclick="DeviceSpecService.toggleEditor()" class="${btnCls}">
             <span class="material-icons" style="font-size:13px;">${this.isEditing ? 'check' : 'tune'}</span><span>${this.isEditing ? '完成' : '設定'}</span>
           </button>
-        </div>
-        <div class="divide-y divide-slate-100">${listHtml}</div>
+        </header>
+        <div class="space-y-2">${listHtml}</div>
         ${editorHtml}
-      </div>`;
+      </section>`;
   },
-  toggleEditor() { this.isEditing = !this.isEditing; this.inlineAddMode = null; this.refreshInspectorSection(); },
+  toggleEditor() {
+    this.isEditing = !this.isEditing;
+    this.inlineAddMode = null;
+    InspectorController.syncSpecEditMode(this.isEditing);
+    this.refreshInspectorSection();
+  },
   onDirChange(v) { this.draft.dir = v; this.refreshInspectorSection(); },
   onRootChange(v) {
     if (v === this.ADD_NEW) { this.inlineAddMode = 'root'; this.inlineColor = SignalRegistry.pickNextColor(); this.refreshInspectorSection(); setTimeout(() => $('inlineRootInput')?.focus(), 20); return; }
