@@ -257,12 +257,15 @@ export const CanvasController = {
     const plan = PlanManager.getCurrentPlan();
     if (!plan || plan.isLocked) { if (plan?.isLocked) UIController.showToast('此方案已鎖定定案'); return; }
     const node = plan.nodes.find(n => n.id === nodeId); if (!node) return;
+    const openNodeId = InspectorController.isOpen() ? InspectorController.activeNodeId : null;
+    const affectsOpenNode = openNodeId && openNodeId !== nodeId && plan.cables.some(c => (c.from === nodeId && c.to === openNodeId) || (c.to === nodeId && c.from === openNodeId));
     plan.nodes = plan.nodes.filter(n => n.id !== nodeId);
     plan.cables = plan.cables.filter(c => c.from !== nodeId && c.to !== nodeId);
-    if (AppState.canvas.selectedEntity?.id === nodeId) { AppState.canvas.selectedEntity = null; InspectorController.close(); }
+    if (AppState.canvas.selectedEntity?.id === nodeId || openNodeId === nodeId) { AppState.canvas.selectedEntity = null; InspectorController.close(); }
     if (AppState.canvas.radialMenuNodeId === nodeId) Object.assign(AppState.canvas, { radialMenuNodeId: null, radialHoverRoot: null });
     this.clearNodePortState(nodeId);
     PlanManager.refreshWorkspace({ canvas: true, sidebar: true, layers: true, save: true });
+    if (affectsOpenNode) InspectorController.open('node', openNodeId);
     UIController.showToast(`已歸還器材：${node.alias}`);
   },
 
@@ -388,6 +391,10 @@ export const CanvasController = {
     plan.cables.push(cable);
     AppState.canvas.selectedEntity = { type: 'cable', id: cable.id };
     PlanManager.refreshWorkspace({ canvas: true, sidebar: false, layers: true, save: true });
+    const openNodeId = InspectorController.isOpen() ? InspectorController.activeNodeId : null;
+    if (openNodeId && (openNodeId === fromId || openNodeId === targetId)) {
+      InspectorController.open('node', openNodeId);
+    }
     const v = SignalRegistry.resolveVisual(rk, bk), lbl = v.branchLabel ? `${v.rootLabel} · ${v.branchLabel}` : v.rootLabel;
     UIController.showToast(ev.status === 'warn' && ev.adapterNote ? `已建立 ${lbl} 連線，${ev.adapterNote}` : `已建立 ${lbl} 連線`);
   },
@@ -769,11 +776,15 @@ export const CanvasController = {
   deleteNote(id, e) {
     e?.stopPropagation();
     const plan = PlanManager.getCurrentPlan(); if (!plan || plan.isLocked) return;
-    const dropCables = new Set(plan.cables.filter(c => c.from === id || c.to === id).map(c => c.id));
+    const openNodeId = InspectorController.isOpen() ? InspectorController.activeNodeId : null;
+    const dropped = plan.cables.filter(c => c.from === id || c.to === id);
+    const dropCables = new Set(dropped.map(c => c.id));
+    const affectsOpenNode = openNodeId && dropped.some(c => c.from === openNodeId || c.to === openNodeId);
     plan.notes = plan.notes.filter(n => n.id !== id);
     plan.cables = plan.cables.filter(c => !dropCables.has(c.id));
     const sel = AppState.canvas.selectedEntity;
     if (sel?.id === id || (sel?.type === 'cable' && dropCables.has(sel.id))) { AppState.canvas.selectedEntity = null; InspectorController.close(); }
     this.renderNotes(); this.renderCables(); LayerController.render(); PlanManager.saveToStorage();
+    if (affectsOpenNode && InspectorController.isOpen()) InspectorController.open('node', openNodeId);
   }
 };
