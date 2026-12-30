@@ -45,7 +45,7 @@
           </button>
           <div class="my-1 border-t border-slate-100"></div>
           <button type="button" onclick="WelcomeController.open('guide')" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-600 transition-colors cursor-pointer">
-            <span class="material-icons icon-md text-slate-400">help_outline</span>使用教學與更新日誌
+            <span class="material-icons icon-md text-slate-400">menu_book</span>教學圖卡與更新日誌
           </button>
         </div>
       </div>
@@ -70,13 +70,24 @@
       </button>
     </div>
 
-    <!-- 右側：教學與日誌 + 復原／重做 + 整合式同步與儲存狀態鈕 -->
+    <!-- 右側：歡迎頁（內嵌教學圖卡） + 情境式導引觸發鈕 + 復原／重做 + 整合式同步與儲存狀態鈕 -->
     <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" id="welcomeTriggerBtn" onclick="WelcomeController.open('guide')" title="開啟使用教學與版本更新日誌"
+      <button type="button" id="welcomeTriggerBtn" onclick="WelcomeController.open('guide')" title="開啟歡迎頁（內嵌教學圖卡與版本更新日誌）"
         class="w-8 h-8 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors cursor-pointer">
-        <span class="material-icons icon-base">help_outline</span>
+        <span class="material-icons icon-base">menu_book</span>
       </button>
-      <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-slate-200/90 bg-slate-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+
+      <div class="relative shrink-0" id="headerTourDropdownWrapper">
+        <button type="button" id="headerTourBtn" onclick="TourController.toggleHeaderMenu(event)" title="開啟互動式操作導引（依目前所在位置推薦）"
+          class="tour-trigger-btn">
+          <span class="material-icons icon-base">school</span>
+          <span class="hidden sm:inline">操作導引</span>
+          <span class="material-icons icon-xs opacity-90">expand_more</span>
+        </button>
+        <div id="headerTourMenu" class="hidden absolute right-0 mt-1.5 w-64 bg-white rounded-2xl shadow-xl border border-amber-200/90 py-1.5 z-40 text-xs"></div>
+      </div>
+
+      <div id="historyBtnGroup" class="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-slate-200/90 bg-slate-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <button type="button" id="undoBtn" onclick="HistoryManager.undo()" disabled title="復原 (Ctrl+Z)"
           class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer">
           <span class="material-icons icon-base">undo</span>
@@ -86,6 +97,7 @@
           <span class="material-icons icon-base">redo</span>
         </button>
       </div>
+
       <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表與雲端字典"
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
         <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
@@ -132,14 +144,14 @@
       </div>
 
       <!-- 左下角動態字典圖例與操作提示 -->
-      <div onpointerdown="event.stopPropagation()" class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
+      <div id="canvasLegendBar" onpointerdown="event.stopPropagation()" class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
         <span id="canvasLegendTypes" class="flex items-center gap-3 font-medium text-slate-600"></span>
         <span class="text-slate-300">|</span>
         <span>滑動或雙指平移 · Ctrl/捏合縮放 · 連按器材看屬性 · 點圓周 + 拉線</span>
       </div>
 
       <!-- 右下角縮放與視角控制列 -->
-      <div onpointerdown="event.stopPropagation()" class="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-sm">
+      <div id="zoomControlBar" onpointerdown="event.stopPropagation()" class="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-sm">
         <button type="button" onclick="CanvasController.zoomBy(-0.1)" title="縮小畫布" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons icon-base">remove</span>
         </button>
@@ -148,7 +160,7 @@
           <span class="material-icons icon-base">add</span>
         </button>
         <div class="h-4 w-px bg-slate-200 mx-1"></div>
-        <button type="button" onclick="CanvasController.fitToContent()" title="置中並適應所有物件" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
+        <button type="button" id="fitToContentBtn" onclick="CanvasController.fitToContent()" title="置中並適應所有物件" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons icon-base">fit_screen</span>
         </button>
         <button type="button" onclick="CanvasController.resetView()" title="重設畫布位置與縮放 (100%)" class="px-2.5 h-7 rounded-xl hover:bg-slate-100 text-[11px] font-semibold text-slate-600 hover:text-slate-900 transition-colors cursor-pointer">
@@ -484,7 +496,7 @@
     </div>
   </div>
 
-  <!-- 彈窗 6：進站歡迎頁（內嵌使用教學 ＋ 版本更新日誌） -->
+  <!-- 彈窗 6：進站歡迎頁（保留內嵌教學圖卡 ＋ 版本更新日誌 ＋ 互動導引觸發鈕） -->
   <div id="welcomeModal" onclick="WelcomeController.close()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-6">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-4xl h-[85vh] max-h-[760px] flex flex-col">
       <header class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
@@ -501,7 +513,7 @@
         <div class="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
           <button type="button" id="welcomeTab_guide" onclick="WelcomeController.setTab('guide')"
             class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-slate-900 text-white shadow-xs transition-colors cursor-pointer">
-            <span class="material-icons icon-sm">menu_book</span><span>使用教學</span>
+            <span class="material-icons icon-sm">menu_book</span><span>教學圖卡</span>
           </button>
           <button type="button" id="welcomeTab_changelog" onclick="WelcomeController.setTab('changelog')"
             class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer">
@@ -515,9 +527,9 @@
         </button>
       </header>
 
-      <!-- 分頁 1：內嵌使用教學（未來可替換為互動導引啟動入口） -->
+      <!-- 分頁 1：原來的內嵌教學圖卡（user_guide.html） -->
       <div id="welcomePane_guide" class="flex-1 min-h-0 bg-slate-50 relative">
-        <iframe id="welcomeGuideFrame" title="影音連線規劃平台使用教學" class="w-full h-full border-0 bg-white"></iframe>
+        <iframe id="welcomeGuideFrame" title="影音連線規劃平台使用教學圖卡" class="w-full h-full border-0 bg-white"></iframe>
       </div>
 
       <!-- 分頁 2：歷代版本更新日誌 -->
@@ -531,6 +543,17 @@
           <span>本版本不再自動顯示</span>
         </label>
         <div class="flex items-center gap-2">
+          <!-- 歡迎頁互動導引入口（ch1、ch5），與標題列導引鈕維持統一醒目形象 -->
+          <div class="relative shrink-0" id="welcomeTourDropdownWrapper">
+            <button type="button" id="welcomeTourBtn" onclick="TourController.toggleWelcomeMenu(event)" title="啟動互動導引（歡迎頁／檢視操作）"
+              class="tour-trigger-btn">
+              <span class="material-icons icon-base">school</span>
+              <span>互動導引</span>
+              <span class="material-icons icon-xs opacity-90">expand_less</span>
+            </button>
+            <div id="welcomeTourMenu" class="hidden absolute right-0 bottom-full mb-1.5 w-60 bg-white rounded-2xl shadow-xl border border-amber-200/90 py-1.5 z-50 text-xs"></div>
+          </div>
+
           <a id="welcomeGuideExtLink" href="https://leonleedig.github.io/AV-SandBox/V1.0/user_guide.html" target="_blank" rel="noopener noreferrer"
             class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 font-medium inline-flex items-center gap-1 transition-colors">
             <span class="material-icons icon-sm">open_in_new</span><span class="hidden sm:inline">新分頁開啟教學</span>
