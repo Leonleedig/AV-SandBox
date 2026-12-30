@@ -121,10 +121,10 @@ export const TourController = {
           label: '拖曳場地區域框',
           steps: [
             {
-              target: '#canvasViewport',
+              target: ['#canvasViewport', '#equipmentSidebar'],
               popoverPos: 'top-left',
               title: '拖曳拉出場地區域框',
-              body: '已為您切換為「場地區域框」工具，請在畫布空白處按住滑鼠左鍵並拖曳，拉出一個場地區域框。',
+              body: '已為您切換為右側工具面板中的「場地區域框」，請在畫布空白處按住滑鼠左鍵並拖曳，拉出一個場地區域框。',
               waitFor: 'zone:add',
               beforeShow: () => {
                 WelcomeController.close();
@@ -141,10 +141,10 @@ export const TourController = {
           label: '增加討論便利貼',
           steps: [
             {
-              target: '#canvasViewport',
+              target: ['#canvasViewport', '#equipmentSidebar'],
               popoverPos: 'top-left',
               title: '放置討論便利貼',
-              body: '已為您切換為「討論便利貼」工具，請點擊畫布任一空白處放置一張便利貼，即可完成實作練習。',
+              body: '已為您切換為右側工具面板中的「討論便利貼」，請點擊畫布任一空白處放置一張便利貼，即可完成實作練習。',
               waitFor: 'note:add',
               beforeShow: () => {
                 WelcomeController.close();
@@ -537,9 +537,18 @@ export const TourController = {
     requestAnimationFrame(() => this.positionCurrentStep());
   },
 
-  resolveTargetEl(target) {
-    const sel = typeof target === 'function' ? target() : target;
-    return sel ? document.querySelector(sel) : null;
+  resolveTargetRect(target) {
+    const raw = typeof target === 'function' ? target() : target;
+    const sels = Array.isArray(raw) ? raw : [raw];
+    const rects = sels
+      .map(s => (s ? document.querySelector(s)?.getBoundingClientRect() : null))
+      .filter(r => r && r.width > 0 && r.height > 0);
+    if (!rects.length) return null;
+    const left = Math.min(...rects.map(r => r.left));
+    const top = Math.min(...rects.map(r => r.top));
+    const right = Math.max(...rects.map(r => r.right));
+    const bottom = Math.max(...rects.map(r => r.bottom));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
   },
 
   positionCurrentStep() {
@@ -547,8 +556,7 @@ export const TourController = {
     const spot = $('tourSpotlight'), pop = $('tourPopover'), fallback = $('tourBackdropFallback');
     if (!step || !spot || !pop) return;
 
-    const el = this.resolveTargetEl(step.target);
-    const rect = el ? el.getBoundingClientRect() : null;
+    const rect = this.resolveTargetRect(step.target);
     const hasRect = Boolean(rect && rect.width > 0 && rect.height > 0);
     const vw = window.innerWidth, vh = window.innerHeight, pad = 6;
 
