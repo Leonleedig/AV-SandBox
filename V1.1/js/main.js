@@ -9,12 +9,13 @@ import { CanvasController } from './canvas.js';
 import { SidebarController, LayerController, InspectorController, UIController } from './ui.js';
 import { HistoryManager } from './history.js';
 import { WelcomeController } from './welcome.js';
+import { TourController } from './tour.js';
 
 // 階段一橋接：讓 HTML 內既有的 onclick / onchange / onpointerdown 照常運作
 Object.assign(window, {
   DataService, SignalService, CloudService,
   PortEngine, DeviceSpecService, PlanManager,
-  CanvasController, HistoryManager, WelcomeController,
+  CanvasController, HistoryManager, WelcomeController, TourController,
   SidebarController, LayerController, InspectorController, UIController
 });
 
@@ -38,6 +39,13 @@ EventBus.on('specs:updated', () => {
 document.addEventListener('click', () => UIController.closeAllDropdowns());
 
 document.addEventListener('keydown', e => {
+  if (TourController.isActive()) {
+    if (e.key === 'Escape') { e.preventDefault(); TourController.stop(); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); TourController.next(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); TourController.prev(); return; }
+    return;
+  }
+
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
 
   if (e.ctrlKey || e.metaKey) {
@@ -82,6 +90,7 @@ function bootstrap() {
   PlanManager.init();
   CanvasController.init();
   HistoryManager.syncButtons();
+  TourController.init();
   requestAnimationFrame(() => CanvasController.fitToContent());
   DataService.init(false);
   CloudService.initCustomEquipmentSync();
