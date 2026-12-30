@@ -8,12 +8,13 @@ import { PortEngine, DeviceSpecService, PlanManager } from './domain.js';
 import { CanvasController } from './canvas.js';
 import { SidebarController, LayerController, InspectorController, UIController } from './ui.js';
 import { HistoryManager } from './history.js';
+import { WelcomeController } from './welcome.js';
 
 // 階段一橋接：讓 HTML 內既有的 onclick / onchange / onpointerdown 照常運作
 Object.assign(window, {
   DataService, SignalService, CloudService,
   PortEngine, DeviceSpecService, PlanManager,
-  CanvasController, HistoryManager,
+  CanvasController, HistoryManager, WelcomeController,
   SidebarController, LayerController, InspectorController, UIController
 });
 
@@ -54,6 +55,10 @@ document.addEventListener('keydown', e => {
   }
 
   if (e.key === 'Escape') {
+    if (WelcomeController.isOpen()) {
+      WelcomeController.close();
+      return;
+    }
     if (CanvasController.interaction.mode === 'connectCable') CanvasController.cancelCableConnect();
     if (CanvasController.interaction.mode === 'drawZone') CanvasController.cancelZoneDraw();
     Object.assign(AppState.canvas, { radialMenuNodeId: null, radialHoverRoot: null });
@@ -83,6 +88,7 @@ function bootstrap() {
   SignalService.initSync();
   DeviceSpecService.initSync();
   CloudService.checkUrlPlanParam();
+  WelcomeController.init();
 }
 
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', bootstrap);
