@@ -43,6 +43,10 @@
           <button type="button" onclick="UIController.openShareModal()" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-800 font-medium transition-colors cursor-pointer">
             <span class="material-icons icon-md text-slate-700">ios_share</span>匯出（圖／文...）
           </button>
+          <div class="my-1 border-t border-slate-100"></div>
+          <button type="button" onclick="WelcomeController.open('guide')" class="w-full px-3.5 py-2 text-left hover:bg-slate-50 flex items-center gap-2.5 text-slate-600 transition-colors cursor-pointer">
+            <span class="material-icons icon-md text-slate-400">help_outline</span>使用教學與更新日誌
+          </button>
         </div>
       </div>
 
@@ -66,8 +70,12 @@
       </button>
     </div>
 
-    <!-- 右側：復原／重做 + 整合式同步與儲存狀態鈕 -->
+    <!-- 右側：教學與日誌 + 復原／重做 + 整合式同步與儲存狀態鈕 -->
     <div class="flex items-center gap-1.5 shrink-0">
+      <button type="button" id="welcomeTriggerBtn" onclick="WelcomeController.open('guide')" title="開啟使用教學與版本更新日誌"
+        class="w-8 h-8 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-colors cursor-pointer">
+        <span class="material-icons icon-base">help_outline</span>
+      </button>
       <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-slate-200/90 bg-slate-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <button type="button" id="undoBtn" onclick="HistoryManager.undo()" disabled title="復原 (Ctrl+Z)"
           class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer">
@@ -473,6 +481,66 @@
           <button type="button" onclick="UIController.closeModal('cloudConflictModal')" class="py-2.5 px-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium transition-colors cursor-pointer">取消</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 彈窗 6：進站歡迎頁（內嵌使用教學 ＋ 版本更新日誌） -->
+  <div id="welcomeModal" onclick="WelcomeController.close()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-6">
+    <div onclick="event.stopPropagation()" class="modal-card w-full max-w-4xl h-[85vh] max-h-[760px] flex flex-col">
+      <header class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-slate-800 to-slate-950 text-white flex items-center justify-center shadow-sm shrink-0">
+            <span class="material-icons">graphic_eq</span>
+          </div>
+          <div class="flex items-center gap-2 min-w-0">
+            <h2 class="text-sm font-bold text-slate-900 truncate">影音連線規劃平台</h2>
+            <span id="welcomeVersionBadge" class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-mono font-bold shrink-0">V1.1</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl shrink-0">
+          <button type="button" id="welcomeTab_guide" onclick="WelcomeController.setTab('guide')"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-slate-900 text-white shadow-xs transition-colors cursor-pointer">
+            <span class="material-icons icon-sm">menu_book</span><span>使用教學</span>
+          </button>
+          <button type="button" id="welcomeTab_changelog" onclick="WelcomeController.setTab('changelog')"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 text-slate-600 hover:bg-slate-200/70 hover:text-slate-900 transition-colors cursor-pointer">
+            <span class="material-icons icon-sm">history</span><span>更新日誌</span>
+          </button>
+        </div>
+
+        <button type="button" onclick="WelcomeController.close()" title="關閉並進入畫布"
+          class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 flex items-center justify-center transition-colors cursor-pointer shrink-0">
+          <span class="material-icons">close</span>
+        </button>
+      </header>
+
+      <!-- 分頁 1：內嵌使用教學（未來可替換為互動導引啟動入口） -->
+      <div id="welcomePane_guide" class="flex-1 min-h-0 bg-slate-50 relative">
+        <iframe id="welcomeGuideFrame" title="影音連線規劃平台使用教學" class="w-full h-full border-0 bg-white"></iframe>
+      </div>
+
+      <!-- 分頁 2：歷代版本更新日誌 -->
+      <div id="welcomePane_changelog" class="hidden flex-1 min-h-0 overflow-y-auto p-5 space-y-3 bg-white">
+        <div id="welcomeChangelogBody" class="space-y-3 max-w-3xl mx-auto"></div>
+      </div>
+
+      <footer class="px-5 py-3 border-t border-slate-100 bg-slate-50/90 flex items-center justify-between gap-3 shrink-0 text-xs">
+        <label class="inline-flex items-center gap-2 text-slate-600 cursor-pointer select-none">
+          <input type="checkbox" id="welcomeDismissCheck" onchange="WelcomeController.toggleDismiss(this.checked)" class="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer">
+          <span>本版本不再自動顯示</span>
+        </label>
+        <div class="flex items-center gap-2">
+          <a id="welcomeGuideExtLink" href="https://leonleedig.github.io/AV-SandBox/V1.0/user_guide.html" target="_blank" rel="noopener noreferrer"
+            class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 font-medium inline-flex items-center gap-1 transition-colors">
+            <span class="material-icons icon-sm">open_in_new</span><span class="hidden sm:inline">新分頁開啟教學</span>
+          </a>
+          <button type="button" onclick="WelcomeController.close()"
+            class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold shadow-sm transition-colors cursor-pointer">
+            開始使用畫布
+          </button>
+        </div>
+      </footer>
     </div>
   </div>
 
