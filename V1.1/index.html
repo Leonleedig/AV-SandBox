@@ -78,7 +78,7 @@
       </button>
 
       <div class="relative shrink-0" id="headerTourDropdownWrapper">
-        <button type="button" id="headerTourBtn" onclick="TourController.toggleHeaderMenu(event)" title="開啟互動式操作導引（依目前所在位置推薦）"
+        <button type="button" id="headerTourBtn" onclick="TourController.toggleHeaderMenu(event)" title="開啟互動式操作導引"
           class="tour-trigger-btn">
           <span class="material-icons icon-base">school</span>
           <span class="hidden sm:inline">操作導引</span>
@@ -496,7 +496,7 @@
     </div>
   </div>
 
-  <!-- 彈窗 6：進站歡迎頁（保留內嵌教學圖卡 ＋ 版本更新日誌 ＋ 互動導引觸發鈕） -->
+  <!-- 彈窗 6：進站歡迎頁（保留內嵌教學圖卡 ＋ 版本更新日誌 ＋ 操作導引外觀提示） -->
   <div id="welcomeModal" onclick="WelcomeController.close()" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-6">
     <div onclick="event.stopPropagation()" class="modal-card w-full max-w-4xl h-[85vh] max-h-[760px] flex flex-col">
       <header class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
@@ -537,23 +537,23 @@
         <div id="welcomeChangelogBody" class="space-y-3 max-w-3xl mx-auto"></div>
       </div>
 
+      <!-- 歡迎頁導引外觀說明列：直接指向「操作導引」按鈕外觀（不附觸發選單） -->
+      <div class="px-5 py-2 border-t border-amber-200/70 bg-amber-50/70 flex items-center justify-center gap-2.5 flex-wrap text-xs shrink-0">
+        <span aria-hidden="true" class="tour-trigger-btn pointer-events-none select-none">
+          <span class="material-icons icon-base">school</span>
+          <span>操作導引</span>
+          <span class="material-icons icon-xs opacity-90">expand_more</span>
+        </span>
+        <span class="material-icons icon-base text-amber-500 shrink-0">west</span>
+        <span class="font-semibold text-amber-900">按「操作導引」鈕，逐步熟悉使用方法。</span>
+      </div>
+
       <footer class="px-5 py-3 border-t border-slate-100 bg-slate-50/90 flex items-center justify-between gap-3 shrink-0 text-xs">
         <label class="inline-flex items-center gap-2 text-slate-600 cursor-pointer select-none">
           <input type="checkbox" id="welcomeDismissCheck" onchange="WelcomeController.toggleDismiss(this.checked)" class="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer">
           <span>本版本不再自動顯示</span>
         </label>
         <div class="flex items-center gap-2">
-          <!-- 歡迎頁互動導引入口（ch1、ch5），與標題列導引鈕維持統一醒目形象 -->
-          <div class="relative shrink-0" id="welcomeTourDropdownWrapper">
-            <button type="button" id="welcomeTourBtn" onclick="TourController.toggleWelcomeMenu(event)" title="啟動互動導引（歡迎頁／檢視操作）"
-              class="tour-trigger-btn">
-              <span class="material-icons icon-base">school</span>
-              <span>互動導引</span>
-              <span class="material-icons icon-xs opacity-90">expand_less</span>
-            </button>
-            <div id="welcomeTourMenu" class="hidden absolute right-0 bottom-full mb-1.5 w-60 bg-white rounded-2xl shadow-xl border border-amber-200/90 py-1.5 z-50 text-xs"></div>
-          </div>
-
           <a id="welcomeGuideExtLink" href="https://leonleedig.github.io/AV-SandBox/V1.0/user_guide.html" target="_blank" rel="noopener noreferrer"
             class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 font-medium inline-flex items-center gap-1 transition-colors">
             <span class="material-icons icon-sm">open_in_new</span><span class="hidden sm:inline">新分頁開啟教學</span>
