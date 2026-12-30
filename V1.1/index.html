@@ -109,9 +109,9 @@
   <!-- 主工作區：中央無限畫布 + 右側分頁邊欄 -->
   <div class="flex-1 flex min-h-0 relative">
     <main id="canvasViewport" class="flex-1 relative overflow-hidden canvas-plain-bg touch-none">
-      <!-- 右側邊欄召喚鈕 -->
+      <!-- 右側邊欄召喚鈕（層級 z-20，低於操作導引字卡面板） -->
       <button type="button" id="sidebarToggleBtn" onclick="UIController.toggleSidebar()" onpointerdown="event.stopPropagation()" title="隱藏右側工具欄"
-        class="absolute top-3 right-0 z-30 h-9 pl-2.5 pr-2.5 rounded-l-xl bg-white/95 backdrop-blur-md hover:bg-slate-50 border border-r-0 border-slate-200/90 shadow-sm flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer select-none">
+        class="absolute top-3 right-0 z-20 h-9 pl-2.5 pr-2.5 rounded-l-xl bg-white/95 backdrop-blur-md hover:bg-slate-50 border border-r-0 border-slate-200/90 shadow-sm flex items-center gap-1 text-xs font-semibold text-slate-700 hover:text-slate-900 transition-colors cursor-pointer select-none">
         <span id="sidebarToggleIcon" class="material-icons icon-base text-slate-500">chevron_right</span>
         <span id="sidebarToggleLabel">隱藏</span>
       </button>
