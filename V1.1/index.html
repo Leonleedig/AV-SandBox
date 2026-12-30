@@ -66,13 +66,8 @@
       </button>
     </div>
 
-    <!-- 右側整合式同步與儲存狀態鈕 + 復原／重做 -->
+    <!-- 右側：復原／重做 + 整合式同步與儲存狀態鈕 -->
     <div class="flex items-center gap-1.5 shrink-0">
-      <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表與雲端字典"
-        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
-        <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
-        <span id="syncLabel" class="hidden sm:inline">同步中 · 已存</span>
-      </button>
       <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-slate-200/90 bg-slate-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <button type="button" id="undoBtn" onclick="HistoryManager.undo()" disabled title="復原 (Ctrl+Z)"
           class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer">
@@ -83,6 +78,11 @@
           <span class="material-icons icon-base">redo</span>
         </button>
       </div>
+      <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表與雲端字典"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+        <span id="syncLabel" class="hidden sm:inline">同步中 · 已存</span>
+      </button>
     </div>
   </header>
 
