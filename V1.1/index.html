@@ -66,13 +66,23 @@
       </button>
     </div>
 
-    <!-- 右側整合式同步與儲存狀態鈕 -->
-    <div class="flex items-center shrink-0">
+    <!-- 右側整合式同步與儲存狀態鈕 + 復原／重做 -->
+    <div class="flex items-center gap-1.5 shrink-0">
       <button type="button" id="syncStatusBtn" onclick="DataService.init(true)" title="點擊重新同步 DragManage 試算表與雲端字典"
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-slate-50/70 hover:bg-white text-[11px] font-medium text-slate-600 hover:text-slate-900 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-all cursor-pointer whitespace-nowrap">
         <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
         <span id="syncLabel" class="hidden sm:inline">同步中 · 已存</span>
       </button>
+      <div class="inline-flex items-center gap-0.5 p-0.5 rounded-xl border border-slate-200/90 bg-slate-50/70 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <button type="button" id="undoBtn" onclick="HistoryManager.undo()" disabled title="復原 (Ctrl+Z)"
+          class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer">
+          <span class="material-icons icon-base">undo</span>
+        </button>
+        <button type="button" id="redoBtn" onclick="HistoryManager.redo()" disabled title="重做 (Ctrl+Y)"
+          class="w-7 h-7 rounded-lg hover:bg-white text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors disabled:opacity-35 disabled:hover:bg-transparent disabled:cursor-not-allowed cursor-pointer">
+          <span class="material-icons icon-base">redo</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -87,7 +97,7 @@
       </button>
 
       <!-- 區域框／便利貼繪製模式提示 -->
-      <div id="activeToolBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium shadow-lg ring-1 ring-white/10">
+      <div id="activeToolBanner" onpointerdown="event.stopPropagation()" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 items-center gap-2 pl-3.5 pr-2 py-1.5 rounded-2xl bg-slate-900/95 backdrop-blur-md text-white text-xs font-medium shadow-lg ring-1 ring-white/10">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
         <span id="activeToolBannerText">點擊畫布放置</span>
         <button type="button" onclick="CanvasController.setTool('select')" title="切回移動模式"
@@ -98,11 +108,11 @@
 
       <!-- 畫布世界座標容器 -->
       <div id="canvasWorld" class="absolute top-0 left-0 origin-top-left pointer-events-none" style="width: 3200px; height: 2200px;">
-<div id="zonesLayer" class="absolute inset-0 pointer-events-none"></div>
-<!-- 拖曳拉框即時虛線預覽框 -->
-<div id="zonePreviewBox" class="hidden pointer-events-none absolute rounded-2xl border-2 border-dashed border-indigo-500 bg-indigo-500/10 z-20 flex items-end justify-end p-2">
-  <span id="zonePreviewSize" class="text-[10px] font-mono font-semibold text-indigo-700 bg-white/90 px-1.5 py-0.5 rounded-md shadow-sm">0 × 0</span>
-</div>
+        <div id="zonesLayer" class="absolute inset-0 pointer-events-none"></div>
+        <!-- 拖曳拉框即時虛線預覽框 -->
+        <div id="zonePreviewBox" class="hidden pointer-events-none absolute rounded-2xl border-2 border-dashed border-indigo-500 bg-indigo-500/10 z-20 flex items-end justify-end p-2">
+          <span id="zonePreviewSize" class="text-[10px] font-mono font-semibold text-indigo-700 bg-white/90 px-1.5 py-0.5 rounded-md shadow-sm">0 × 0</span>
+        </div>
         <svg id="cablesSvgLayer" class="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
           <defs id="cablesDefs"></defs>
           <g id="cablesGroup"></g>
@@ -114,14 +124,14 @@
       </div>
 
       <!-- 左下角動態字典圖例與操作提示 -->
-      <div class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
+      <div onpointerdown="event.stopPropagation()" class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
         <span id="canvasLegendTypes" class="flex items-center gap-3 font-medium text-slate-600"></span>
         <span class="text-slate-300">|</span>
         <span>滑動或雙指平移 · Ctrl/捏合縮放 · 連按器材看屬性 · 點圓周 + 拉線</span>
       </div>
 
       <!-- 右下角縮放與視角控制列 -->
-      <div class="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-sm">
+      <div onpointerdown="event.stopPropagation()" class="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 bg-white/95 backdrop-blur-md p-1 rounded-2xl border border-slate-200/90 shadow-sm">
         <button type="button" onclick="CanvasController.zoomBy(-0.1)" title="縮小畫布" class="w-7 h-7 rounded-xl hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer">
           <span class="material-icons icon-base">remove</span>
         </button>
