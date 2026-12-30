@@ -5,6 +5,7 @@ import { $, esc, escAttr, Utils, Config, SignalRegistry, AppState } from './core
 import { DataService, CloudService } from './services.js';
 import { DeviceSpecService, PlanManager } from './domain.js';
 import { CanvasController } from './canvas.js';
+import { HistoryManager } from './history.js';
 
 export const SidebarController = {
   setTab(tab) {
@@ -303,19 +304,30 @@ export const InspectorController = {
   },
   updateCableRoot(id, rk) {
     const plan = PlanManager.getCurrentPlan(), c = plan && !plan.isLocked && plan.cables.find(x => x.id === id); if (!c) return;
+    if (c.root === rk && c.branch === null) return;
+    HistoryManager.record(plan);
     c.root = rk; c.branch = null; AppState.canvas.visibleCableRoots.add(rk);
     CanvasController.renderCables(); CanvasController.renderNodes(); LayerController.render(); this.open('cable', id); PlanManager.saveToStorage();
   },
   updateCableBranch(id, bk) {
     const plan = PlanManager.getCurrentPlan(), c = plan && !plan.isLocked && plan.cables.find(x => x.id === id); if (!c) return;
-    c.branch = bk ? String(bk) : null; CanvasController.renderCables(); CanvasController.renderNodes(); PlanManager.saveToStorage();
+    const next = bk ? String(bk) : null;
+    if (c.branch === next) return;
+    HistoryManager.record(plan);
+    c.branch = next; CanvasController.renderCables(); CanvasController.renderNodes(); PlanManager.saveToStorage();
   },
   updateCableNote(id, note) {
     const plan = PlanManager.getCurrentPlan(), c = plan && !plan.isLocked && plan.cables.find(x => x.id === id);
-    if (c) { c.note = note; PlanManager.saveToStorage(); }
+    if (c && c.note !== note) {
+      HistoryManager.recordText(`cable_note_${id}`, plan);
+      c.note = note;
+      PlanManager.saveToStorage();
+    }
   },
   deleteCable(id, reopenNodeId = null) {
     const plan = PlanManager.getCurrentPlan(); if (!plan || plan.isLocked) return;
+    if (!plan.cables.some(c => c.id === id)) return;
+    HistoryManager.record(plan);
     plan.cables = plan.cables.filter(c => c.id !== id);
     if (reopenNodeId) { if (AppState.canvas.selectedEntity?.type === 'cable' && AppState.canvas.selectedEntity?.id === id) AppState.canvas.selectedEntity = { type: 'node', id: reopenNodeId }; }
     else { AppState.canvas.selectedEntity = null; this.close(); }
@@ -324,7 +336,12 @@ export const InspectorController = {
   },
   updateZoneLabel(id, label) {
     const plan = PlanManager.getCurrentPlan(), z = plan && !plan.isLocked && plan.zones.find(x => x.id === id);
-    if (z) { z.label = label; CanvasController.renderZones(); PlanManager.saveToStorage(); }
+    if (z && z.label !== label) {
+      HistoryManager.recordText(`zone_label_${id}`, plan);
+      z.label = label;
+      CanvasController.renderZones();
+      PlanManager.saveToStorage();
+    }
   }
 };
 
