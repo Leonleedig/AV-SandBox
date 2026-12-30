@@ -373,7 +373,7 @@ export const UIController = {
     this.closeAllDropdowns();
     if (hidden) el.classList.remove('hidden');
   },
-  closeAllDropdowns() { ['mainBrandMenu', 'planSwitcherMenu'].forEach(id => $(id)?.classList.add('hidden')); },
+  closeAllDropdowns() { ['mainBrandMenu', 'planSwitcherMenu', 'headerTourMenu', 'welcomeTourMenu'].forEach(id => $(id)?.classList.add('hidden')); },
   openModal: id => $(id)?.classList.remove('hidden'),
   closeModal: id => $(id)?.classList.add('hidden'),
   openShareModal() { this.closeAllDropdowns(); const ta = $('planSummaryText'); if (ta) ta.value = PlanManager.generateSummaryText(); this.openModal('shareModal'); },
