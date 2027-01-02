@@ -12,11 +12,32 @@ export const CanvasController = {
   interaction: {
     mode: null, targetId: null, endType: null, cableRoot: 'audio', cableBranch: null,
     waypointIndex: -1, lastTapWpKey: null, lastTapWpTime: 0, skipDragHistory: false,
+    clearSelectionOnClick: false,
     startX: 0, startY: 0, origX: 0, origY: 0, origW: 0, origH: 0,
     moved: false, overSidebar: false, lastTapNodeId: null, lastTapTime: 0
   },
   touchPointers: new Map(), pinchStartDist: 0, pinchStartZoom: 1, pinchStartWorldMid: null,
   hoveredNodePortAngle: new Map(), portActiveUntil: new Map(), portIdleTimers: new Map(), portHoverNodes: new Set(),
+
+  getPlatform() {
+    const ua = navigator.userAgent || '';
+    const plat = navigator.userAgentData?.platform || navigator.platform || '';
+    const isCoarseTouch = ('ontouchstart' in window || navigator.maxTouchPoints > 0) && Boolean(window.matchMedia?.('(pointer: coarse)').matches);
+    if (isCoarseTouch) return 'touch';
+    if (/mac/i.test(plat) || /macintosh|mac os x/i.test(ua)) return 'mac';
+    return 'pc';
+  },
+
+  initPlatformHint() {
+    const hint = $('canvasHintText');
+    if (!hint) return;
+    const p = this.getPlatform();
+    hint.textContent = p === 'mac'
+      ? '空白處拖曳平移 · 上下滑縮放 · 連按器材看屬性 · 點圓周 + 拉線'
+      : p === 'touch'
+        ? '雙指拖曳平移 · 雙指捏合縮放 · 連按器材看屬性 · 點圓周 + 拉線'
+        : '按住滾輪拖曳平移 · 滾輪縮放 · 連按器材看屬性 · 點圓周 + 拉線';
+  },
 
   isNodePortVisible(id) {
     return Boolean(id) && (
@@ -45,8 +66,19 @@ export const CanvasController = {
     this.portIdleTimers.delete(id); this.portActiveUntil.delete(id); this.portHoverNodes.delete(id);
   },
 
+  startCanvasPan(e, clearSelectionOnClick = false) {
+    Object.assign(this.interaction, {
+      mode: 'panCanvas', targetId: null,
+      startX: e.clientX, startY: e.clientY,
+      origX: AppState.canvas.panX, origY: AppState.canvas.panY,
+      moved: false, clearSelectionOnClick
+    });
+    $('canvasViewport')?.classList.add('cursor-grabbing');
+  },
+
   init() {
     this.initCableVisuals();
+    this.initPlatformHint();
     const vp = $('canvasViewport'); if (!vp) return;
     vp.addEventListener('dragover', e => e.preventDefault());
     vp.addEventListener('drop', e => {
@@ -55,14 +87,33 @@ export const CanvasController = {
       const pt = this.screenToWorld(e.clientX, e.clientY);
       this.placeFromCatalog(key, pt.x, pt.y);
     });
+    // PC 滾輪上下滾動縮放；iMac 巧控滑鼠觸控表面上下滑縮放（忽略左右滑並阻擋上一頁手勢）
     vp.addEventListener('wheel', e => {
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) this.zoomTo(AppState.canvas.zoom * Math.exp(-e.deltaY * .008), e.clientX, e.clientY);
-      else { AppState.canvas.panX -= e.deltaX; AppState.canvas.panY -= e.deltaY; this.applyTransform(); }
+      if (!e.deltaY) return;
+      let dy = e.deltaY;
+      if (e.deltaMode === 1) dy *= 32;
+      else if (e.deltaMode === 2) dy *= 320;
+      const clamped = Math.max(-180, Math.min(180, dy));
+      const factor = Math.exp(-clamped * (e.ctrlKey || e.metaKey ? 0.008 : 0.0015));
+      this.zoomTo(AppState.canvas.zoom * factor, e.clientX, e.clientY);
     }, { passive: false });
+    // 阻擋 Windows 滾輪中鍵預設自動捲動圖示
+    vp.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
+    vp.addEventListener('auxclick', e => { if (e.button === 1) e.preventDefault(); });
     vp.addEventListener('gesturestart', e => e.preventDefault());
     vp.addEventListener('gesturechange', e => e.preventDefault());
-    vp.addEventListener('pointerdown', e => this.trackTouchPointerDown(e), true);
+    // 捕獲層：PC 按住滾輪中鍵（任一處）平移畫布；手機雙指觸控平移與捏合
+    vp.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch' && e.button === 1) {
+        if (e.target.closest?.('button, input, textarea, select, a, #zoomControlBar, #canvasLegendBar, #activeToolBanner, #sidebarToggleBtn')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.startCanvasPan(e, false);
+        return;
+      }
+      this.trackTouchPointerDown(e);
+    }, true);
     vp.addEventListener('pointerdown', e => this.handleViewportPointerDown(e));
     window.addEventListener('pointermove', e => this.handleWindowPointerMove(e));
     window.addEventListener('pointerup', e => this.handleWindowPointerUp(e));
@@ -278,6 +329,7 @@ export const CanvasController = {
     this.touchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.touchPointers.size < 2) return;
     HistoryManager.cancelDrag();
+    $('canvasViewport')?.classList.remove('cursor-grabbing');
     const plan = PlanManager.getCurrentPlan();
     if (plan) {
       const { mode, targetId, origX, origY, origW, origH } = this.interaction;
@@ -300,7 +352,7 @@ export const CanvasController = {
     this.pinchStartDist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
     this.pinchStartZoom = AppState.canvas.zoom;
     this.pinchStartWorldMid = this.screenToWorld((p0.x + p1.x) / 2, (p0.y + p1.y) / 2);
-    Object.assign(this.interaction, { mode: 'touchPan', targetId: null });
+    Object.assign(this.interaction, { mode: 'touchPan', targetId: null, clearSelectionOnClick: false });
     e.stopPropagation();
   },
   handleViewportPointerDown(e) {
@@ -335,6 +387,13 @@ export const CanvasController = {
       EventBus.emit('canvas:action', { type: 'note:add', note: item });
       return;
     }
+
+    // iMac（macOS / 巧控滑鼠）：於畫布空白處按住左鍵拖曳平移，未拖曳單擊則取消選取
+    if (e.pointerType !== 'touch' && e.button === 0 && this.getPlatform() === 'mac') {
+      this.startCanvasPan(e, true);
+      return;
+    }
+
     const prev = AppState.canvas.radialMenuNodeId;
     Object.assign(AppState.canvas, { selectedEntity: null, radialMenuNodeId: null, radialHoverRoot: null });
     if (prev) this.touchNodePort(prev, false);
@@ -487,8 +546,19 @@ export const CanvasController = {
       return this.applyTransform();
     }
     const { mode, targetId, startX, startY, origX, origY, origW, origH, endType } = this.interaction;
+    if (!mode || mode === 'touchPan') return;
+
+    // 畫布平移（PC 中鍵拖曳 / iMac 空白處左鍵拖曳），方案鎖定時亦可使用
+    if (mode === 'panCanvas') {
+      const rawDx = e.clientX - startX, rawDy = e.clientY - startY;
+      if (Math.hypot(rawDx, rawDy) > 3) this.interaction.moved = true;
+      AppState.canvas.panX = Math.round(origX + rawDx);
+      AppState.canvas.panY = Math.round(origY + rawDy);
+      return this.applyTransform();
+    }
+
     const plan = PlanManager.getCurrentPlan();
-    if (!mode || mode === 'touchPan' || !plan) return;
+    if (!plan) return;
     const dx = (e.clientX - startX) / AppState.canvas.zoom, dy = (e.clientY - startY) / AppState.canvas.zoom;
 
     if (mode === 'connectCable') {
@@ -547,8 +617,21 @@ export const CanvasController = {
   },
   handleWindowPointerUp(e) {
     if (e.pointerType === 'touch') this.touchPointers.delete(e.pointerId);
-    const { mode, targetId, moved, overSidebar, origX, origY, skipDragHistory } = this.interaction; if (!mode) return;
+    const { mode, targetId, moved, overSidebar, origX, origY, skipDragHistory, clearSelectionOnClick } = this.interaction; if (!mode) return;
     if (mode === 'touchPan') { if (!this.touchPointers.size) { this.interaction.mode = null; this.pinchStartWorldMid = null; } return; }
+    if (mode === 'panCanvas') {
+      $('canvasViewport')?.classList.remove('cursor-grabbing');
+      const shouldClear = clearSelectionOnClick && !moved;
+      Object.assign(this.interaction, { mode: null, targetId: null, clearSelectionOnClick: false });
+      if (shouldClear) {
+        const prev = AppState.canvas.radialMenuNodeId;
+        Object.assign(AppState.canvas, { selectedEntity: null, radialMenuNodeId: null, radialHoverRoot: null });
+        if (prev) this.touchNodePort(prev, false);
+        InspectorController.close();
+        this.renderAll();
+      }
+      return;
+    }
     if (mode === 'connectCable') {
       const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('[data-node-id], [data-note-id]');
       const id = hit?.getAttribute('data-node-id') || hit?.getAttribute('data-note-id');
