@@ -57,9 +57,9 @@ export const TourController = {
             {
               target: '#welcomeModal .modal-card',
               title: '歡迎頁與版本更新日誌',
-              body: '每次版本更新時會自動浮現，可在此快速切換「教學圖卡」與「更新日誌」分頁；勾選左下角即可於本版本不再自動顯示。',
+              body: '每次版本更新時會自動浮現，集中顯示操作導引提示、公告與歷代更新日誌；勾選左下角即可於本版本不再自動顯示。',
               beforeShow: () => {
-                if (!WelcomeController.isOpen()) WelcomeController.open('guide');
+                if (!WelcomeController.isOpen()) WelcomeController.open();
               }
             }
           ]
@@ -274,7 +274,7 @@ export const TourController = {
       id: 'ch5',
       code: 'ch5',
       title: '檢視',
-      desc: '圖例／縮放／全覽',
+      desc: '圖例／平移與縮放／全覽',
       sections: [
         {
           id: 'ch5.legend',
@@ -283,19 +283,28 @@ export const TourController = {
             {
               target: '#canvasLegendBar',
               title: '動態訊號圖例與操作提示',
-              body: '即時對應雲端訊號字典的線色與虛實線樣式，並附註畫布平移、縮放與拉線操作提示。',
+              body: '即時對應雲端訊號字典的線色與虛實線樣式，並依您目前的裝置自動顯示平移、縮放與拉線操作提示。',
               beforeShow: () => { WelcomeController.close(); }
             }
           ]
         },
         {
           id: 'ch5.zoom',
-          label: '縮放',
+          label: '平移與縮放',
           steps: [
             {
               target: '#zoomControlBar',
-              title: '畫布縮放與 100% 重設',
-              body: '可點選「－／＋」微調倍率，或按住 Ctrl 搭配滾輪、雙指捏合自由縮放；點擊「100%」可重設為原始視角。',
+              title: '畫布平移、縮放與 100% 重設',
+              body: () => {
+                const p = CanvasController.getPlatform();
+                if (p === 'mac') {
+                  return 'iMac 巧控滑鼠：於畫布空白處按住左鍵拖曳即可平移，觸控表面上下滑動即可縮放；亦可點選右下角「－／＋」或「100%」重設視角。';
+                }
+                if (p === 'touch') {
+                  return '觸控裝置：雙指拖曳即可平移畫布，雙指捏合即可縮放；亦可點選右下角「－／＋」或「100%」重設視角。';
+                }
+                return 'PC 滑鼠：按住滾輪中鍵拖曳即可平移畫布，上下滾動滾輪即可縮放；亦可點選右下角「－／＋」或「100%」重設視角。';
+              },
               beforeShow: () => { WelcomeController.close(); }
             }
           ]
@@ -519,11 +528,12 @@ export const TourController = {
       overlay.classList.toggle('pointer-events-auto', !interactive);
     }
 
+    const bodyText = typeof step.body === 'function' ? step.body() : step.body;
     $('tourStepTitle').textContent = step.title;
     const planLocked = Boolean(PlanManager.getCurrentPlan()?.isLocked);
     $('tourStepBody').textContent = (interactive && planLocked)
-      ? `${step.body}（目前方案已鎖定，可直接點下一步）`
-      : step.body;
+      ? `${bodyText}（目前方案已鎖定，可直接點下一步）`
+      : bodyText;
 
     const prevBtn = $('tourPrevBtn'), nextBtn = $('tourNextBtn');
     if (prevBtn) prevBtn.disabled = this.stepIndex === 0;
