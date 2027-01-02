@@ -138,11 +138,11 @@
         <div id="radialMenuLayer" class="absolute inset-0 pointer-events-none z-30"></div>
       </div>
 
-      <!-- 左下角動態字典圖例與操作提示 -->
+      <!-- 左下角動態字典圖例與操作提示（依裝置動態切換） -->
       <div id="canvasLegendBar" onpointerdown="event.stopPropagation()" class="absolute bottom-3 left-3 z-20 hidden sm:flex items-center gap-3 bg-white/90 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-slate-200/80 text-[11px] text-slate-500 shadow-sm">
         <span id="canvasLegendTypes" class="flex items-center gap-3 font-medium text-slate-600"></span>
         <span class="text-slate-300">|</span>
-        <span>滑動或雙指平移 · Ctrl/捏合縮放 · 連按器材看屬性 · 點圓周 + 拉線</span>
+        <span id="canvasHintText">按住滾輪拖曳平移 · 滾輪縮放 · 連按器材看屬性 · 點圓周 + 拉線</span>
       </div>
 
       <!-- 右下角縮放與視角控制列 -->
